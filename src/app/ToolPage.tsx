@@ -14,10 +14,19 @@ function ToolSkeleton() {
   );
 }
 
+/**
+ * 平滑替换占位条目后的兼容路由别名（旧路由 / 规范目录名 → 注册表 ID）。
+ * WP-3：qrcode-studio；WP-4：规范目录名 json-studio 与既有 json-tool ID 双向兼容。
+ */
+const TOOL_ALIASES: Readonly<Record<string, string>> = {
+  'qrcode-studio': 'qr-tool',
+  'json-studio': 'json-tool',
+};
+
 /** /tool/:id —— 工具级 lazy 加载 + 最近使用记录 + 未知 id 优雅回退。 */
 export function ToolPage() {
   const { id } = useParams<{ id: string }>();
-  const tool = getToolById(id);
+  const tool = getToolById(id ? (TOOL_ALIASES[id] ?? id) : undefined);
   const addRecentTool = useAppStore((state) => state.addRecentTool);
 
   useEffect(() => {
