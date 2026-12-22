@@ -6,7 +6,10 @@ import * as exifr from 'exifr';
  */
 
 export interface ExifSnapshot {
+  /** 规范化后的短品牌名（如 NIKON），用于排版与品牌匹配。 */
   make: string;
+  /** 原始厂商名（如 NIKON CORPORATION），供专业底栏副行自然展示。 */
+  rawMake: string;
   model: string;
   lens: string;
   focalLength: string;
@@ -23,6 +26,7 @@ export interface ExifSnapshot {
 
 const emptySnapshot = (): ExifSnapshot => ({
   make: '',
+  rawMake: '',
   model: '',
   lens: '',
   focalLength: '',
@@ -229,6 +233,7 @@ export async function parseExif(bytes: Uint8Array | ArrayBuffer): Promise<ExifSn
   const make = asString(readTag(raw, 'Make'));
   const model = asString(readTag(raw, 'Model'));
   snapshot.make = normalizeMake(make);
+  snapshot.rawMake = asString(make).replace(/\s+/g, ' ');
   snapshot.model = composeCameraTitle(make, model);
   snapshot.lens = asString(readTag(raw, 'LensModel', 'Lens', 'LensInfo'));
   snapshot.focalLength = formatFocalLength(readTag(raw, 'FocalLength'));

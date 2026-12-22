@@ -11,6 +11,16 @@ export interface DisplayFields {
   signature: string;
   location: string;
   brand: string;
+  /** 原始厂商名（如 NIKON CORPORATION），无镜头名时作为专业底栏副行。 */
+  rawMake: string;
+}
+
+/** 解码后的官方 SVG 品牌标，携带真实宽高比以保证零变形绘制。 */
+export interface LoadedLogo {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  aspectRatio: number;
 }
 
 export interface FrameLayout {
@@ -32,13 +42,17 @@ export interface FrameLayout {
   titleFontSize: number;
   metaFontSize: number;
   cornerRadius: number;
+  frameScale: number;
+  fontScale: number;
+  /** 目标社交画幅；null 表示保持原比例。 */
+  targetAspect: number | null;
 }
 
 export type Canvas2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 export interface TemplateDrawOptions {
   fields: DisplayFields;
-  logo?: CanvasImageSource | null;
+  logo?: LoadedLogo | null;
   showLogo: boolean;
   logoColor: string;
 }

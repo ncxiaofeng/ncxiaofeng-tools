@@ -2,17 +2,13 @@ import { Download, LoaderCircle, Package, Square } from 'lucide-react';
 import JSZip from 'jszip';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FieldControls,
-  ExportPanel,
+  Filmstrip,
   PreviewStage,
-  QueuePanel,
-  TemplatePicker,
+  StudioPanel,
+  type PreviewZoom,
+  type StudioTab,
 } from './components';
-import {
-  composeCameraTitle,
-  parseExif,
-  type ExifSnapshot,
-} from './engine/exifParser';
+import { parseExif, type ExifSnapshot } from './engine/exifParser';
 import { encodeJpeg } from './engine/jpegEncoder';
 import { injectJpegMetadata, injectPngMetadata } from './engine/metadataInjector';
 import {
@@ -26,10 +22,18 @@ import {
   renderFrame,
 } from './engine/renderer';
 import { composeDisplayFields } from './fieldComposition';
-import { computeFrameLayout, previewSize, SAFE_PIXEL_LIMIT } from './templates';
+import {
+  computeFrameLayout,
+  isMobileUserAgent,
+  previewSize,
+  shouldShowSafetyNotice,
+  type FrameLayoutOptions,
+} from './templates';
 import { NO_LOGO } from './templates/brandLogos';
+import type { TemplateId } from './templates';
 import { ToolLayout } from '../../shared/components/ToolLayout';
 import { useClipboardPaste } from '../../shared/hooks/useClipboardPaste';
+import { pointerGlowLeave, pointerGlowMove } from '../../shared/hooks/usePointerGlow';
 import { Badge, Button } from '../../shared/ui';
 import {
   defaultSettings,
@@ -41,8 +45,25 @@ import {
 
 const ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp';
 
-function logoColorFor(template: ToolSettings['template']): string {
-  return template === 'dark-gallery' || template === 'glass-float' ? '#f3f4f6' : '#111318';
+const EMPTY_EXIF: ExifSnapshot = {
+  make: '',
+  rawMake: '',
+  model: '',
+  lens: '',
+  focalLength: '',
+  focalLength35: '',
+  aperture: '',
+  shutter: '',
+  iso: '',
+  dateTime: '',
+  colorSpace: 'sRGB',
+  hasP3Profile: false,
+  hasGps: false,
+  raw: {},
+};
+
+function isDarkTemplate(template: TemplateId): boolean {
+  return template === 'pro-bar-dark' || template === 'dark-gallery' || template === 'glass-float';
 }
 
 function safeFileName(name: string, extension: string): string {
@@ -66,13 +87,17 @@ interface EncodedResult {
 }
 
 /** 单张完整导出管线：解码 → 布局 → 1:1 贴图 → WASM/PNG 编码 → 二进制元数据回写。 */
-async function encodeItem(item: QueueItem, settings: ToolSettings): Promise<EncodedResult> {
+async function encodeItem(
+  item: QueueItem,
+  settings: ToolSettings,
+  options: FrameLayoutOptions,
+): Promise<EncodedResult> {
   const decoded = await decodeImage(item.file);
   try {
     const plan = settings.safeScale
-      ? buildSafeExportPlan(settings.template, decoded.width, decoded.height)
+      ? buildSafeExportPlan(settings.template, decoded.width, decoded.height, undefined, options)
       : {
-          layout: computeFrameLayout(settings.template, decoded.width, decoded.height),
+          layout: computeFrameLayout(settings.template, decoded.width, decoded.height, options),
           sourceWidth: decoded.width,
           sourceHeight: decoded.height,
         };
@@ -84,15 +109,18 @@ async function encodeItem(item: QueueItem, settings: ToolSettings): Promise<Enco
       source = scaled.canvas;
     }
 
-    const color = logoColorFor(settings.template);
-    const logo = await loadLogoImage(item.exif.make, color, settings.logo);
+    const logo = await loadLogoImage(
+      item.exif.make,
+      settings.logoMode,
+      settings.logo,
+      isDarkTemplate(settings.template),
+    );
     const frame = renderFrame({
       source,
       layout: plan.layout,
       fields: composeDisplayFields(item.exif, settings.overrides, settings.use35mm),
       logo,
-      showLogo: settings.logo !== NO_LOGO,
-      logoColor: color,
+      showLogo: settings.logoMode !== NO_LOGO,
       useP3: item.exif.hasP3Profile,
     });
 
@@ -112,12 +140,15 @@ async function encodeItem(item: QueueItem, settings: ToolSettings): Promise<Enco
 }
 
 /**
- * WP-2 旗舰工作台：5 套模板、逐项 EXIF 覆写、双通道渲染、无损元数据回写与串行 ZIP 导出。
+ * WP-2.1 旗舰工作台：6 套模板、Studio 全宽布局、官方矢量品牌标、
+ * 逐项 EXIF 覆写、双通道渲染、无损元数据回写与串行 ZIP 导出。
  */
 export default function ExifFrameTool() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [settings, setSettings] = useState<ToolSettings>(defaultSettings);
+  const [activeTab, setActiveTab] = useState<StudioTab>('style');
+  const [zoomMode, setZoomMode] = useState<PreviewZoom>('fit');
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
@@ -130,6 +161,17 @@ export default function ExifFrameTool() {
     [items, activeId],
   );
 
+  const exif = activeItem?.exif ?? EMPTY_EXIF;
+
+  const frameOptions = useMemo<FrameLayoutOptions>(
+    () => ({
+      frameScale: settings.frameScale,
+      fontScale: settings.fontScale,
+      aspectRatio: settings.aspectRatio,
+    }),
+    [settings.frameScale, settings.fontScale, settings.aspectRatio],
+  );
+
   const addFiles = useCallback(async (files: File[]) => {
     if (files.length === 0) return;
     setLoading(true);
@@ -138,7 +180,7 @@ export default function ExifFrameTool() {
     for (const file of files) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const exif: ExifSnapshot = await parseExif(bytes);
+        const parsed: ExifSnapshot = await parseExif(bytes);
         const decoded = await decodeImage(file);
         const preview = createPreviewSource(decoded.source, decoded.width, decoded.height);
         decoded.close();
@@ -147,7 +189,7 @@ export default function ExifFrameTool() {
           file,
           name: file.name || 'pasted-image.png',
           bytes,
-          exif,
+          exif: parsed,
           preview,
           width: decoded.width,
           height: decoded.height,
@@ -158,7 +200,7 @@ export default function ExifFrameTool() {
           file,
           name: file.name || 'pasted-image',
           bytes: new Uint8Array(0),
-          exif: await parseExif(new Uint8Array(0)),
+          exif: EMPTY_EXIF,
           preview: null,
           width: 0,
           height: 0,
@@ -176,43 +218,52 @@ export default function ExifFrameTool() {
   const previewLayout = useMemo(() => {
     if (!activeItem || activeItem.width <= 0 || activeItem.height <= 0) return null;
     const size = previewSize(activeItem.width, activeItem.height);
-    return computeFrameLayout(settings.template, size.width, size.height);
-  }, [activeItem, settings.template]);
+    return computeFrameLayout(settings.template, size.width, size.height, frameOptions);
+  }, [activeItem, settings.template, frameOptions]);
 
   const displayFields = useMemo(
-    () =>
-      activeItem
-        ? composeDisplayFields(activeItem.exif, settings.overrides, settings.use35mm)
-        : null,
-    [activeItem, settings.overrides, settings.use35mm],
+    () => composeDisplayFields(exif, settings.overrides, settings.use35mm),
+    [exif, settings.overrides, settings.use35mm],
   );
 
   const outputLayout = useMemo(() => {
     if (!activeItem || activeItem.width <= 0 || activeItem.height <= 0) return null;
-    return computeFrameLayout(settings.template, activeItem.width, activeItem.height);
-  }, [activeItem, settings.template]);
+    return computeFrameLayout(settings.template, activeItem.width, activeItem.height, frameOptions);
+  }, [activeItem, settings.template, frameOptions]);
 
   const overLimit = Boolean(
-    outputLayout && outputLayout.outW * outputLayout.outH > SAFE_PIXEL_LIMIT,
+    outputLayout && outputLayout.outW * outputLayout.outH > 16_700_000,
+  );
+
+  const showSafetyNotice = Boolean(
+    outputLayout &&
+      shouldShowSafetyNotice(
+        outputLayout.outW,
+        outputLayout.outH,
+        isMobileUserAgent(typeof navigator === 'undefined' ? '' : navigator.userAgent),
+      ),
   );
 
   useEffect(() => {
     let cancelled = false;
     const canvas = canvasRef.current;
-    if (!canvas || !activeItem?.preview || !previewLayout || !displayFields) return;
+    if (!canvas || !activeItem?.preview || !previewLayout) return;
 
     canvas.width = previewLayout.outW;
     canvas.height = previewLayout.outH;
-    const color = logoColorFor(settings.template);
-    void loadLogoImage(activeItem.exif.make, color, settings.logo).then((logo) => {
+    void loadLogoImage(
+      activeItem.exif.make,
+      settings.logoMode,
+      settings.logo,
+      isDarkTemplate(settings.template),
+    ).then((logo) => {
       if (cancelled || !canvasRef.current) return;
       const frame = renderFrame({
         source: activeItem.preview!,
         layout: previewLayout,
         fields: displayFields,
         logo,
-        showLogo: settings.logo !== NO_LOGO,
-        logoColor: color,
+        showLogo: settings.logoMode !== NO_LOGO,
       });
       const context = canvasRef.current.getContext('2d');
       if (context) context.drawImage(frame.canvas, 0, 0);
@@ -220,7 +271,7 @@ export default function ExifFrameTool() {
     return () => {
       cancelled = true;
     };
-  }, [activeItem, previewLayout, displayFields, settings.template, settings.logo]);
+  }, [activeItem, previewLayout, displayFields, settings.template, settings.logo, settings.logoMode]);
 
   const patchSettings = useCallback((patch: Partial<ToolSettings>) => {
     setSettings((previous) => ({ ...previous, ...patch }));
@@ -241,14 +292,14 @@ export default function ExifFrameTool() {
     setBusy(true);
     setError(null);
     try {
-      const result = await encodeItem(activeItem, settings);
+      const result = await encodeItem(activeItem, settings, frameOptions);
       download(result.bytes, safeFileName(activeItem.name, result.extension), result.mime);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '导出失败');
     } finally {
       setBusy(false);
     }
-  }, [activeItem, settings, busy]);
+  }, [activeItem, settings, frameOptions, busy]);
 
   const exportAll = useCallback(async () => {
     if (items.length === 0 || busy) return;
@@ -261,7 +312,7 @@ export default function ExifFrameTool() {
         if (cancelRef.current) break;
         const item = items[index]!;
         setProgress(`${index + 1} / ${items.length}`);
-        const result = await encodeItem(item, settings);
+        const result = await encodeItem(item, settings, frameOptions);
         zip.file(safeFileName(item.name, result.extension), result.bytes);
         // 让出事件循环，逐张释放临时位图，杜绝并发 OOM。
         await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
@@ -277,19 +328,23 @@ export default function ExifFrameTool() {
       setBusy(false);
       setProgress(null);
     }
-  }, [items, settings, busy]);
+  }, [items, settings, frameOptions, busy]);
+
+  const originalPixels = activeItem ? `${activeItem.width} × ${activeItem.height}` : '—';
+  const outputPixels = outputLayout ? `${outputLayout.outW} × ${outputLayout.outH}` : '—';
+  const fileSize = activeItem ? `${(activeItem.file.size / 1024 / 1024).toFixed(2)} MB` : '—';
 
   return (
     <ToolLayout
       toolId="exif-frame"
       title="EXIF 摄影外框水印"
-      description="无损保留原图画质，自动生成极简画廊相框与拍摄参数水印"
+      description="无损保留原图画质，自动生成专业底栏与拍摄参数水印"
       runtime="wasm"
       category="image"
       icon="Camera"
-      layout="split"
+      layout="studio"
       headerActions={
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {busy && progress && <Badge tone="accent">{progress}</Badge>}
           <Button
             size="sm"
@@ -297,6 +352,9 @@ export default function ExifFrameTool() {
             icon={<Download size={14} strokeWidth={1.8} />}
             disabled={!activeItem || busy}
             onClick={exportCurrent}
+            onPointerMove={pointerGlowMove}
+            onPointerLeave={pointerGlowLeave}
+            className="pointer-glow shadow-[var(--rim-light)]"
           >
             导出当前张
           </Button>
@@ -306,107 +364,33 @@ export default function ExifFrameTool() {
             icon={<Package size={14} strokeWidth={1.8} />}
             disabled={items.length === 0 || busy}
             onClick={exportAll}
+            onPointerMove={pointerGlowMove}
+            onPointerLeave={pointerGlowLeave}
+            className="pointer-glow shadow-[var(--rim-light)]"
           >
             全部导出 ZIP
           </Button>
         </div>
       }
     >
-      <div className="space-y-5">
-        <QueuePanel
-          items={items}
-          activeId={activeItem?.id ?? null}
-          loading={loading}
-          onAddFiles={addFiles}
-          onSelect={setActiveId}
-          onRemove={(id) => setItems((previous) => previous.filter((item) => item.id !== id))}
-          onClear={() => {
-            setItems([]);
-            setActiveId(null);
-          }}
-        />
-        <TemplatePicker
-          value={settings.template}
-          onChange={(template) => patchSettings({ template })}
-        />
-        <FieldControls
-          exif={activeItem?.exif ?? {
-            make: '',
-            model: '',
-            lens: '',
-            focalLength: '',
-            focalLength35: '',
-            aperture: '',
-            shutter: '',
-            iso: '',
-            dateTime: '',
-            colorSpace: 'sRGB',
-            hasP3Profile: false,
-            hasGps: false,
-            raw: {},
-          }}
-          overrides={settings.overrides}
-          use35mm={settings.use35mm}
-          onChange={patchField}
-          onUse35mmChange={(use35mm) => patchSettings({ use35mm })}
-        />
-        <ExportPanel
-          settings={settings}
-          onChange={patchSettings}
-          overLimit={overLimit}
-          outputPixels={outputLayout ? `${outputLayout.outW} × ${outputLayout.outH}` : '—'}
-          colorSpace={activeItem?.exif.colorSpace ?? 'sRGB'}
-          hasP3={activeItem?.exif.hasP3Profile ?? false}
-        />
-      </div>
-
-      <div className="space-y-5">
-        <PreviewStage
-          canvasRef={canvasRef}
-          item={activeItem}
-          layout={outputLayout}
-          overLimit={overLimit}
-          progress={progress}
-        />
-
-        {activeItem?.exif && (
-          <section className="surface-card rounded-[var(--radius-card)] p-5">
-            <h2 className="text-sm font-semibold text-ink">检测到的拍摄信息</h2>
-            <p className="mt-3 font-mono text-[12px] leading-relaxed text-ink-soft">
-              {composeCameraTitle(activeItem.exif.make, activeItem.exif.model) || '未检测到相机信息'}
-              <br />
-              {[
-                activeItem.exif.focalLength,
-                activeItem.exif.aperture,
-                activeItem.exif.shutter,
-                activeItem.exif.iso,
-              ].filter(Boolean).join('  ') || '未检测到拍摄参数'}
-            </p>
-            {activeItem.exif.hasGps && (
-              <p className="mt-3 text-[11px] text-ink-faint">
-                检测到 GPS 定位信息 · 导出默认剔除，可在左侧关闭该隐私开关。
-              </p>
-            )}
-          </section>
-        )}
-
+      <div className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-canvas">
         {error && (
-          <div className="flex items-center gap-2 rounded-[var(--radius-card)] border border-accent px-4 py-3 text-[12px] text-ink">
+          <div className="flex shrink-0 items-center gap-2 border-b border-line bg-elevated px-3 py-1.5 text-[11px] text-ink-soft">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
             {error}
           </div>
         )}
-
         {busy && (
-          <div className="flex items-center justify-between rounded-[var(--radius-card)] border border-line px-4 py-3 text-[12px] text-ink-soft">
+          <div className="flex shrink-0 items-center justify-between border-b border-line bg-elevated px-3 py-1.5 text-[10px] text-ink-soft">
             <span className="flex items-center gap-2">
-              <LoaderCircle size={15} className="animate-spin" />
+              <LoaderCircle size={12} className="animate-spin" />
               正在串行处理，逐张释放临时位图…
             </span>
             {items.length > 1 && (
               <Button
                 size="sm"
                 variant="ghost"
-                icon={<Square size={13} strokeWidth={1.8} />}
+                icon={<Square size={12} strokeWidth={1.8} />}
                 onClick={() => {
                   cancelRef.current = true;
                 }}
@@ -416,7 +400,43 @@ export default function ExifFrameTool() {
             )}
           </div>
         )}
+        <PreviewStage
+          canvasRef={canvasRef}
+          item={activeItem}
+          layout={outputLayout}
+          overLimit={overLimit}
+          progress={progress}
+          zoomMode={zoomMode}
+          onZoomModeChange={setZoomMode}
+          showSafetyNotice={showSafetyNotice}
+        />
+        <Filmstrip
+          items={items}
+          activeId={activeItem?.id ?? null}
+          loading={loading}
+          onAddFiles={addFiles}
+          onSelect={setActiveId}
+          onRemove={(id) => setItems((previous) => previous.filter((item) => item.id !== id))}
+          originalPixels={originalPixels}
+          outputPixels={outputPixels}
+          colorSpace={exif.colorSpace}
+          fileSize={fileSize}
+        />
       </div>
+
+      <StudioPanel
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        settings={settings}
+        exif={exif}
+        overLimit={overLimit}
+        showSafetyNotice={showSafetyNotice}
+        outputPixels={outputPixels}
+        onSettingsChange={patchSettings}
+        onTemplateChange={(template) => patchSettings({ template })}
+        onFieldChange={patchField}
+        onUse35mmChange={(use35mm) => patchSettings({ use35mm })}
+      />
     </ToolLayout>
   );
 }

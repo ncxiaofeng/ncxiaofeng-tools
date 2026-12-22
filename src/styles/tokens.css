@@ -35,6 +35,12 @@
   --radius-modal: 16px;
   --radius-pill: 9999px;
 
+  /* Studio 工作台：单行玻璃工具条高度 */
+  --studio-bar-h: 52px;
+  --studio-panel-w: 368px;
+  --glass-strong: rgba(255, 255, 255, 0.88);
+  --glow-color: rgba(255, 255, 255, 0.55);
+
   /* 模板预览用的中性色（品牌画廊黑 / 高对比白字），非站点主题色 */
   --frame-black: #000000;
   --frame-ink: #ffffff;
@@ -42,6 +48,8 @@
   --ease-natural: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 160ms;
   --dur-base: 220ms;
+  --spring-stiffness: 420;
+  --spring-damping: 32;
 }
 
 .dark {
@@ -64,6 +72,8 @@
   --accent-ink: #ffffff;
 
   --glass-bg: rgba(11, 13, 17, 0.82);
+  --glass-strong: rgba(11, 13, 17, 0.9);
+  --glow-color: rgba(255, 255, 255, 0.11);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.34);
   --shadow-popover: 0 1px 2px rgba(0, 0, 0, 0.5), 0 24px 64px rgba(0, 0, 0, 0.55);
 }
@@ -157,6 +167,57 @@
     transition-property: color, background-color, border-color, box-shadow, opacity, transform;
     transition-duration: var(--dur-fast);
     transition-timing-function: var(--ease-natural);
+  }
+
+  /* Studio 玻璃条：压暗/提亮底色 + 16px 模糊 + 1px Rim Light */
+  .glass-strong {
+    background-color: var(--glass-strong);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    box-shadow: var(--rim-light);
+  }
+
+  /* 克制的局部跟手微光：由 --glow-x / --glow-y 驱动，不产生廉价霓虹 */
+  .pointer-glow {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .pointer-glow::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(
+      180px circle at var(--glow-x, 50%) var(--glow-y, 50%),
+      var(--glow-color),
+      transparent 72%
+    );
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-natural);
+  }
+
+  .pointer-glow:hover::before,
+  .pointer-glow:focus-visible::before {
+    opacity: 1;
+  }
+
+  /* 暗房预览画布：低干扰的棋盘底衬，避免深色照片融入背景 */
+  .darkroom-canvas {
+    background-color: #0b0d11;
+    background-image:
+      radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.035), transparent 62%),
+      linear-gradient(45deg, rgba(255, 255, 255, 0.018) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.018) 75%),
+      linear-gradient(45deg, rgba(255, 255, 255, 0.018) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.018) 75%);
+    background-size: 100% 100%, 22px 22px, 22px 22px;
+    background-position: 0 0, 0 0, 11px 11px;
+  }
+
+  .filmstrip-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
   }
 }
 

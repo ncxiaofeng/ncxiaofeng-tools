@@ -3,10 +3,12 @@ import {
   isOverSafeLimit,
   previewSize,
   SAFE_PIXEL_LIMIT,
+  type FrameLayoutOptions,
 } from '../templates/geometry';
 import { drawFrame } from '../templates/draw';
-import { BRAND_LOGOS, logoDataUrl, matchBrandLogo, NO_LOGO } from '../templates/brandLogos';
-import type { BrandLogo, DisplayFields, FrameLayout, TemplateId } from '../templates';
+import { findBrandLogo, matchBrandLogo, resolveLogoUrl } from '../templates/brandLogos';
+import type { DisplayFields, LoadedLogo, TemplateId } from '../templates';
+import type { LogoMode } from '../types';
 import type { RasterImage } from './jpegEncoder';
 
 /**
@@ -28,20 +30,149 @@ export interface DecodedImage {
 
 export interface RenderOptions {
   source: CanvasImageSource;
-  layout: FrameLayout;
+  layout: ReturnType<typeof computeFrameLayout>;
   fields: DisplayFields;
-  logo?: CanvasImageSource | null;
+  logo?: LoadedLogo | null;
   showLogo?: boolean;
   logoColor?: string;
   useP3?: boolean;
 }
 
 export interface SafeExportPlan {
-  layout: FrameLayout;
+  layout: ReturnType<typeof computeFrameLayout>;
   sourceWidth: number;
   sourceHeight: number;
   scale: number;
   overLimit: boolean;
+}
+
+export interface NormalizedSvg {
+  /** 归一化后的 SVG 文本（根元素一定带数值 width / height）。 */
+  svg: string;
+  width: number;
+  height: number;
+  /** 来自 viewBox 的精确宽高比（注入的整数宽高只用于解码）。 */
+  aspectRatio: number;
+}
+
+const NUMERIC_SIZE = /^[+-]?\d+(?:\.\d+)?$/;
+
+function readAttribute(root: string, name: string): string | null {
+  const match = root.match(new RegExp(`\\b${name}\\s*=\\s*(["'])(.*?)\\1`, 'i'));
+  return match ? match[2]!.trim() : null;
+}
+
+function readNumericAttribute(root: string, name: string): number | null {
+  const raw = readAttribute(root, name);
+  if (raw === null || !NUMERIC_SIZE.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * 纯函数：读取根 <svg> 的 viewBox，若缺少显式数值 width / height，
+ * 则注入与 viewBox 一致的整数尺寸，避免出现「浏览器 drawImage 空白 / 变形」。
+ */
+export function ensureSvgDimensions(svgText: string): NormalizedSvg {
+  const rootMatch = svgText.match(/<svg\b[^>]*>/i);
+  if (!rootMatch) throw new Error('SVG 根元素缺失');
+  const root = rootMatch[0];
+
+  const viewBox = readAttribute(root, 'viewBox');
+  let vbW = NaN;
+  let vbH = NaN;
+  if (viewBox) {
+    const parts = viewBox.split(/[\s,]+/).map(Number);
+    if (parts.length >= 4 && parts.slice(0, 4).every((n) => Number.isFinite(n))) {
+      vbW = parts[2]!;
+      vbH = parts[3]!;
+    }
+  }
+
+  const explicitW = readNumericAttribute(root, 'width');
+  const explicitH = readNumericAttribute(root, 'height');
+  const fallbackW = explicitW ?? vbW;
+  const fallbackH = explicitH ?? vbH;
+  if (!(fallbackW > 0 && fallbackH > 0)) {
+    throw new Error('SVG 缺少可用的 viewBox 或显式宽高');
+  }
+
+  let svg = svgText;
+  if (explicitW === null || explicitH === null) {
+    const intW = Math.max(1, Math.round(vbW > 0 ? vbW : fallbackW));
+    const intH = Math.max(1, Math.round(vbH > 0 ? vbH : fallbackH));
+    const selfClosing = root.trimEnd().endsWith('/>');
+    const close = selfClosing ? '/>' : '>';
+    const body = root.slice(0, root.lastIndexOf(close));
+    let patched = body;
+    if (explicitW === null) patched += ` width="${intW}"`;
+    if (explicitH === null) patched += ` height="${intH}"`;
+    patched += close;
+    svg = svgText.replace(root, patched);
+  }
+
+  return {
+    svg,
+    width: fallbackW,
+    height: fallbackH,
+    aspectRatio: vbW > 0 && vbH > 0 ? vbW / vbH : fallbackW / fallbackH,
+  };
+}
+
+/** 按 URL 缓存解码结果，避免批量导出时重复 fetch / decode 同一官方 SVG。 */
+const logoCache = new Map<string, Promise<LoadedLogo | null>>();
+
+export function clearLogoCache(): void {
+  logoCache.clear();
+}
+
+/** 读取官方 SVG 文本 → 归一化尺寸 → 解码为可绘制位图，按 URL 缓存。 */
+export async function loadSvgLogo(url: string): Promise<LoadedLogo | null> {
+  const cached = logoCache.get(url);
+  if (cached) return cached;
+
+  const task = (async (): Promise<LoadedLogo | null> => {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) return null;
+      const normalized = ensureSvgDimensions(await response.text());
+      const blob = new Blob([normalized.svg], { type: 'image/svg+xml;charset=utf-8' });
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const element = new Image();
+          element.onload = () => resolve(element);
+          element.onerror = () => reject(new Error('品牌 SVG 解码失败'));
+          element.src = objectUrl;
+        });
+        // 严格按解码后的真实宽高比绘制，杜绝压扁或与文字重叠。
+        const width = image.naturalWidth || normalized.width;
+        const height = image.naturalHeight || normalized.height;
+        return { source: image, width, height, aspectRatio: width / height };
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    } catch {
+      return null;
+    }
+  })();
+
+  logoCache.set(url, task);
+  return task;
+}
+
+/** 按品牌 / 模式 / 模板底色选择官方 SVG 并加载。 */
+export async function loadLogoImage(
+  brand: string,
+  mode: LogoMode,
+  explicitLogo: string,
+  darkBackground: boolean,
+): Promise<LoadedLogo | null> {
+  if (mode === 'none') return null;
+  const logo = explicitLogo === 'auto' ? matchBrandLogo(brand, '') : findBrandLogo(explicitLogo);
+  if (!logo) return null;
+  const url = resolveLogoUrl(logo, mode, darkBackground);
+  return url ? loadSvgLogo(url) : null;
 }
 
 /** 优先 OffscreenCanvas，回退 HTMLCanvasElement；P3 上下文失败自动回退 sRGB。 */
@@ -152,34 +283,15 @@ export async function canvasToPngBytes(canvas: HTMLCanvasElement | OffscreenCanv
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-/** 加载品牌 SVG 为可绘制位图；无 Logo 或环境不支持时返回 null。 */
-export async function loadLogoImage(
-  brand: string,
-  logoColor: string,
-  explicitLogo: string = 'auto',
-): Promise<CanvasImageSource | null> {
-  if (explicitLogo === NO_LOGO || typeof Image === 'undefined') return null;
-  const logo: BrandLogo | null = explicitLogo === 'auto'
-    ? matchBrandLogo(brand, '')
-    : BRAND_LOGOS.find((item) => item.id === explicitLogo) ?? null;
-  if (!logo || !logo.svg) return null;
-
-  return new Promise<CanvasImageSource | null>((resolve) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = logoDataUrl(logo, logoColor);
-  });
-}
-
 /** 导出安全计划：超过 16.7MP 时计算可选的安全缩放比例。 */
 export function buildSafeExportPlan(
   template: TemplateId,
   origW: number,
   origH: number,
   limit = SAFE_PIXEL_LIMIT,
+  options: FrameLayoutOptions = {},
 ): SafeExportPlan {
-  const layout = computeFrameLayout(template, origW, origH);
+  const layout = computeFrameLayout(template, origW, origH, options);
   if (!isOverSafeLimit(layout.outW, layout.outH, limit)) {
     return { layout, sourceWidth: origW, sourceHeight: origH, scale: 1, overLimit: false };
   }
@@ -187,7 +299,7 @@ export function buildSafeExportPlan(
   const sourceWidth = Math.max(1, Math.round(origW * scale));
   const sourceHeight = Math.max(1, Math.round(origH * scale));
   return {
-    layout: computeFrameLayout(template, sourceWidth, sourceHeight),
+    layout: computeFrameLayout(template, sourceWidth, sourceHeight, options),
     sourceWidth,
     sourceHeight,
     scale,

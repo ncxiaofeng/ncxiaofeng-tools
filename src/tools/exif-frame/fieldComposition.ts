@@ -37,5 +37,6 @@ export function composeDisplayFields(
     signature: visible('signature') ? value('signature', '') : '',
     location: visible('location') ? value('location', '') : '',
     brand: make,
+    rawMake: exif.rawMake || make,
   };
 }

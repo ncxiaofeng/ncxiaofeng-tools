@@ -22,12 +22,23 @@ export type Overrides = Record<FieldKey, FieldOverride>;
 
 export type OutputFormat = 'png' | 'jpeg';
 
+/** 品牌标呈现模式：官方原色 / 单色自适应 / 不显示。 */
+export type LogoMode = 'brand' | 'mono' | 'none';
+
+/** 社交无损画幅扩展：只扩展外框底色，绝不裁切或缩放原图。 */
+export type SocialAspect = 'original' | '1:1' | '4:5' | '3:4';
+
 export interface ToolSettings {
   template: TemplateId;
   overrides: Overrides;
   use35mm: boolean;
   stripGps: boolean;
+  /** 手动选中的品牌 ID，'auto' 表示按 EXIF 自动匹配。 */
   logo: string;
+  logoMode: LogoMode;
+  frameScale: number;
+  fontScale: number;
+  aspectRatio: SocialAspect;
   format: OutputFormat;
   quality: number;
   safeScale: boolean;
@@ -79,11 +90,15 @@ export function defaultOverrides(): Overrides {
 
 export function defaultSettings(): ToolSettings {
   return {
-    template: 'dark-gallery',
+    template: 'pro-bar-dark',
     overrides: defaultOverrides(),
     use35mm: false,
     stripGps: true,
     logo: 'auto',
+    logoMode: 'brand',
+    frameScale: 1,
+    fontScale: 1,
+    aspectRatio: 'original',
     format: 'jpeg',
     quality: 98,
     safeScale: false,
