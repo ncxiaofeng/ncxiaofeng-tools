@@ -16,8 +16,13 @@ export interface ToolLayoutProps {
   icon?: string;
   layout?: 'split' | 'single' | 'studio';
   headerActions?: ReactNode;
+  /** 隐私说明；AI 等需要说明数据去向的工具可覆盖默认的「仅本地处理」声明。 */
+  privacyNote?: string;
   children: ReactNode;
 }
+
+/** 默认隐私声明（纯本地工具）；需要向第三方 AI 服务发送数据的工具应显式传入 privacyNote。 */
+export const DEFAULT_PRIVACY_NOTE = '所有文件仅在浏览器本地处理，不会上传至任何服务器。';
 
 /** 所有工具页统一复用的外壳：面包屑、运行模式、收藏、操作槽与隐私声明。 */
 export function ToolLayout({
@@ -29,6 +34,7 @@ export function ToolLayout({
   icon,
   layout = 'split',
   headerActions,
+  privacyNote = DEFAULT_PRIVACY_NOTE,
   children,
 }: ToolLayoutProps) {
   const favorites = useAppStore((state) => state.favorites);
@@ -92,7 +98,7 @@ export function ToolLayout({
 
         <span className="sr-only">
           <ShieldCheck size={14} strokeWidth={1.8} />
-          所有文件仅在浏览器本地处理，不会上传至任何服务器。
+          {privacyNote}
         </span>
       </div>
     );
@@ -143,7 +149,7 @@ export function ToolLayout({
 
         <footer className="mt-14 flex items-center gap-2 border-t border-line pt-6 text-xs text-ink-faint">
           <ShieldCheck size={14} strokeWidth={1.8} />
-          所有文件仅在浏览器本地处理，不会上传至任何服务器。
+          {privacyNote}
         </footer>
       </div>
     </div>

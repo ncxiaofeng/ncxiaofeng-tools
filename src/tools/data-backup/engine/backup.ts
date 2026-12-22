@@ -4,7 +4,12 @@
  * - 生成带 schemaVersion / exportedAt / modules 的标准 JSON 备份；
  * - 严格校验导入文件；
  * - 提供「覆盖」与「合并」两种恢复策略，合并时对数组按 id（或结构）去重并递归合并对象。
+ *
+ * 安全红线：AI BYOK 配置键 `fengtools:ai-secret-config` 含用户个人 API Key，
+ * 被永久排除在扫描 / 导出 / 恢复 / 清空之外，确保分享备份文件绝不会泄露密钥。
  */
+
+import { AI_CONFIG_STORAGE_KEY } from '../../../shared/ai/config';
 
 export const BACKUP_APP_NAME = 'FengTools';
 export const BACKUP_SCHEMA_VERSION = 1;
@@ -49,8 +54,12 @@ const CATALOG_MAP: Readonly<Record<string, string>> = Object.fromEntries(
   MODULE_CATALOG.map((entry) => [entry.key, entry.label]),
 );
 
-/** 是否为 FengTools 的本地持久化键。 */
+/** 永久排除在备份之外的敏感键（AI BYOK 配置与个人 API Key）。 */
+export const BACKUP_EXCLUDED_KEYS: readonly string[] = [AI_CONFIG_STORAGE_KEY] as const;
+
+/** 是否为 FengTools 的本地持久化键；敏感 AI 配置键永远返回 false（备份安全红线）。 */
 export function isFengToolsStorageKey(key: string): boolean {
+  if (BACKUP_EXCLUDED_KEYS.includes(key)) return false;
   return key === APP_STORAGE_KEY || key.startsWith('fengtools:') || key.startsWith('fengtools-');
 }
 

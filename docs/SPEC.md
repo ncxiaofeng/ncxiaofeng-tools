@@ -458,3 +458,44 @@
   - `backup.ts` 安全红线测试：确认 `fengtools:ai-secret-config` **绝对不会**出现在 `listFengToolsKeys` / `createBackup` 导出结果中；
   - `ai-ocr` 与 `ai-writer` 路由冒烟测试。
 - `npm run build` 0 错误（严禁包含任何硬编码真实 Key 或百炼引用）。
+
+
+---
+
+## WP-11：边缘联网实用模块与用户留言板（天气 / 汇率 / 近期热闻 / 防敏感留言板 + Cloudflare Pages Functions & D1 + stats 打点）
+
+> 为 `tools.ncxiaofeng.top` 补齐 4 个高频联网与互动模块，采用 **Cloudflare Pages Functions (`functions/api/*`) + D1 (`DB`)** 零运维边缘架构（纯客户端优雅降级与本地开发兜底），并接入 `https://stats.ncxiaofeng.top/t.js` 全站无 Cookie 流量统计。
+
+### 1. 边缘后端与 D1 数据库 (`functions/`, `migrations/`, `wrangler.toml`)
+- **`wrangler.toml`**：配置 Pages 项目名 `ncxiaofeng-tools`、`pages_build_output_dir = "dist"` 与 `[[d1_databases]]` 绑定 `DB`（`database_name = "ncxiaofeng-tools-db"`，`database_id` 预留占位待部署时填入）。
+- **`migrations/0001_guestbook.sql`**：建表 `guestbook_messages`（`id INTEGER PRIMARY KEY AUTOINCREMENT`、`nickname TEXT NOT NULL`、`category TEXT NOT NULL`、`content TEXT NOT NULL`、`ip_hash TEXT NOT NULL`、`created_at INTEGER NOT NULL`）与索引 `idx_guestbook_created_at`、`idx_guestbook_ip_created`。
+- **`functions/lib/moderation.ts`（防敏感与内容安全核心纯函数模块，可脱离 Cloudflare 运行时单测！）**：
+  - `normalizeForModeration(text: string): string`：清除零宽字符（`\u200B-\u200F\uFEFF`）、控制字符、NFKC 全半角归一化、去干扰标点与多余空白，防止拆字/插符号绕过；
+  - `moderateContent(nickname: string, content: string): { ok: boolean; reason?: string }`：
+    - 校验昵称（1–20 字）、留言内容（2–300 字）；
+    - 剥离潜在 HTML/Script 标签并拦截明显 XSS 载荷（`<script`、`javascript:`、`onerror=` 等）；
+    - 拦截常见违规敏感词（政治违禁、色情低俗、赌博诈骗、违禁品、恶意引流广告/外链刷屏等），命中返回 `{ ok: false, reason: '内容包含不适宜发布的信息，请调整后再试' }`（HTTP 400）；
+    - 拦截超密外链/微信号引流刷屏（如单条含 2 个以上 URL）。
+  - `sanitizeText(text: string): string`：去除首尾空白、折叠异常连续换行、剥离控制字符。
+- **4 个 Pages Functions 边缘接口 (`functions/api/*.ts`)**：
+  1. **`GET /api/weather?city=<城市名>`**：调用免费免 Key 的 Open-Meteo Geocoding API（`language=zh`）与 Forecast API（当前温度、体感、湿度、风速、天气码 WMO、未来 24 小时与 7 天预报），设置 `Cache-Control: public, max-age=600`；支持经纬度直查（`lat`/`lon`）。
+  2. **`GET /api/rates?base=CNY`**：调用免费免 Key 公开汇率源（`https://open.er-api.com/v6/latest/{base}`，并带 Frankfurter 兜底），设置 `Cache-Control: public, max-age=3600`，返回标准 JSON（`base`, `updatedAt`, `rates`）。
+  3. **`GET /api/news?channel=tech|dev|zh`**：聚合公开免 Key 资讯源（如 Hacker News Top Stories、V2EX Hot Topics、少数派/36Kr RSS 解析），多源容错（单源超时 5s 不拖垮整体），设置 `Cache-Control: public, max-age=600`，返回统一结构 `{ channel, updatedAt, items: [{ id, title, url, source, score?, publishedAt? }] }`。
+  4. **`GET / POST /api/guestbook`**：
+     - `GET`：按 `created_at DESC` 分页返回留言列表（`page`, `pageSize <= 50`），**绝不返回 `ip_hash`**；
+     - `POST`：校验蜜罐字段（非空静默拦截或 400）、运行 `moderateContent(nickname, content)`、使用 Web Crypto `SHA-256(ip + salt)` 计算 `ip_hash`（不存明文 IP）、检查同 `ip_hash` 近 60 秒内发帖数（≥ 2 条返回 HTTP 429 提示“发得太快啦，请稍后再试”），通过后写入 D1 并返回 HTTP 201 与新留言记录；若未绑定 `env.DB`（例如纯本地 `vite dev`）返回清晰的 503 提示而非未捕获异常。
+
+### 2. 4 项前端工具页面（注册入 `src/registry/tools.ts`, `runtime: 'edge'`, `status: 'ready'`, `React.lazy`）
+1. **`weather-query`（实时天气与 7 日预报，`category: 'query'`，`featured: true`）**：支持中文城市搜索与常用城市快捷胶囊（北京/上海/广州/深圳/杭州/成都/南昌/东京）、WMO 天气图标与中文描述映射、当前实况大卡、逐小时温度趋势条与 7 天预报列表；本地 `vite dev` 无 `/api/weather` 时支持自动直连 Open-Meteo（浏览器原生 CORS 友好）无缝可用！
+2. **`currency-exchange`（实时汇率换算，`category: 'calc'`）**：支持 CNY/USD/EUR/JPY/GBP/HKD/KRW/AUD/CAD/SGD/TWD/CHF/THB 等主流币种双向即时换算 + 多币种基准对照表 + 汇率更新时间展示；本地 `vite dev` 无 `/api/rates` 时支持优雅回退直连公开接口。
+3. **`hot-news`（近期热闻聚合，`category: 'query'`，`tags: ['popular']`）**：`FluidSegmented` 频道切换（`科技热点` / `开发者社区` / `综合精选`）、一键刷新、关键词本地过滤、外链安全新窗口打开（`rel="noopener noreferrer"`）。
+4. **`guestbook`（留言板与新工具许愿池，`category: 'daily'`，`tags: ['fun']`）**：支持按分类筛选（`全部` / `许愿新工具` / `Bug 反馈` / `随便聊聊`）、发表留言表单（含字数实时计数 `0/300`、隐藏蜜罐字段、防敏感拦截清晰反馈、提交成功后即时刷新列表）、分页加载与纯文本安全渲染（严禁 `dangerouslySetInnerHTML`）。
+5. **全站流量打点接入**：在 `index.html` `<head>` 中加入 `<script defer src="https://stats.ncxiaofeng.top/t.js"></script>`（与 `ncxiaofeng-home` 保持一致）。
+
+### 3. WP-11 验收标准
+- `npx tsc --noEmit` 0 错误（含 `functions/` 类型检查或无类型冲突）。
+- `npm run test` 全绿（0 失败、0 跳过），保留既有 644 项测试全绿，并新增硬核单测覆盖：
+  - `functions/lib/moderation.ts`：零宽字符/全角符号绕过归一化、敏感词拦截、XSS 标签拦截、外链刷屏拦截、字数边界与正常中文留言放行；
+  - 天气 WMO 天气码映射与数据格式化、汇率交叉换算精度、热闻 RSS/JSON 归一化解析；
+  - 4 个新工具路由冒烟测试。
+- `npm run build` 0 错误（全部 53 项工具独立代码分割）。

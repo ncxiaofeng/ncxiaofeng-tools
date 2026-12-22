@@ -17,6 +17,9 @@ export type ToolRuntime = 'local' | 'wasm' | 'edge';
 /** 工具上线状态，缺省视为 'ready' */
 export type ToolStatus = 'ready' | 'coming-soon';
 
+/** 首页发现向的轻量标签，缺省视为无标签（向后兼容） */
+export type ToolTag = 'fun' | 'popular' | 'new';
+
 /** 工具注册元数据：全站唯一真相源 */
 export interface ToolMeta {
   /** 路由 slug，对应 /tool/:id */
@@ -35,6 +38,8 @@ export interface ToolMeta {
   featured?: boolean;
   /** 默认 'ready' */
   status?: ToolStatus;
+  /** 首页「有趣好玩」视角与「手气不错」随机发现所用的标签 */
+  tags?: ToolTag[];
   /** Lucide 图标名 */
   icon: string;
   /** 工具级代码分割入口 */

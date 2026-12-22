@@ -269,6 +269,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Grid3x3',
+    tags: ['fun'],
     loader: () => import('../tools/perler-beads/index'),
   },
   {
@@ -284,6 +285,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Layers',
+    tags: ['fun'],
     loader: () => import('../tools/mirage-tank/index'),
   },
   {
@@ -299,6 +301,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Type',
+    tags: ['fun'],
     loader: () => import('../tools/text-image/index'),
   },
   {
@@ -418,6 +421,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Gamepad2',
+    tags: ['fun'],
     loader: () => import('../tools/game-2048/index'),
   },
   {
@@ -433,6 +437,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Grid2x2',
+    tags: ['fun'],
     loader: () => import('../tools/game-sudoku/index'),
   },
   {
@@ -448,6 +453,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Timer',
+    tags: ['fun'],
     loader: () => import('../tools/schulte-grid/index'),
   },
   {
@@ -463,6 +469,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Clock',
+    tags: ['fun'],
     loader: () => import('../tools/pomodoro-timer/index'),
   },
   {
@@ -478,6 +485,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Dices',
+    tags: ['fun'],
     loader: () => import('../tools/decision-wheel/index'),
   },
   // ---------- WP-7：Phase 4 上半程 —— 日常效率与轻量实用（9 项） ----------
@@ -525,6 +533,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Grid2x2',
+    tags: ['fun'],
     loader: () => import('../tools/life-grid/index'),
   },
   {
@@ -541,6 +550,7 @@ export const TOOLS: readonly ToolMeta[] = [
     featured: true,
     status: 'ready',
     icon: 'Clock',
+    tags: ['fun'],
     loader: () => import('../tools/flip-clock/index'),
   },
   {
@@ -556,6 +566,7 @@ export const TOOLS: readonly ToolMeta[] = [
     runtime: 'local',
     status: 'ready',
     icon: 'Megaphone',
+    tags: ['fun'],
     loader: () => import('../tools/led-marquee/index'),
   },
   {
@@ -694,6 +705,41 @@ export const TOOLS: readonly ToolMeta[] = [
     status: 'ready',
     icon: 'DatabaseBackup',
     loader: () => import('../tools/data-backup/index'),
+  },
+  // ---------- WP-10：AI 创意与识图工坊（2 项，纯前端 BYOK 直连） ----------
+  {
+    id: 'ai-ocr',
+    name: 'AI 识图 OCR 与表格提取',
+    shortName: 'AI 识图',
+    description: '拖放或粘贴截图，用自带 API Key 直连多模态模型，提取纯文本 / 表格 Markdown / 结构化 JSON',
+    category: 'image',
+    keywords: [
+      'ai', 'ocr', 'vision', 'image', 'table', 'markdown', 'json', 'byok', 'zhipu', 'glm',
+      '识图', '识别', '文字识别', '表格', '提取', '多模态', '智谱', '截图', '图片转文字',
+      'st', 'sb', 'tq',
+    ],
+    runtime: 'edge',
+    featured: true,
+    status: 'ready',
+    icon: 'ScanText',
+    loader: () => import('../tools/ai-ocr/index'),
+  },
+  {
+    id: 'ai-writer',
+    name: 'AI 文本工坊',
+    shortName: 'AI 写作',
+    description: '多语种翻译、长文核心摘要、藏头诗与对联、自然语言生成正则，BYOK 直连智谱免费档',
+    category: 'text',
+    keywords: [
+      'ai', 'writer', 'translate', 'summary', 'poem', 'couplet', 'regex', 'byok', 'zhipu', 'glm',
+      '翻译', '摘要', '总结', '藏头诗', '对联', '正则', '生成', '写作', '文本', '智谱',
+      'fy', 'zy', 'zc', 'zz',
+    ],
+    runtime: 'edge',
+    status: 'ready',
+    icon: 'Sparkles',
+    tags: ['fun'],
+    loader: () => import('../tools/ai-writer/index'),
   },
   {
     id: 'vocab-cards',
