@@ -18,9 +18,9 @@ const CHANNEL_OPTIONS: readonly FluidSegmentedOption<HotNewsChannel>[] = [
 ];
 
 const CHANNEL_HINTS: Record<HotNewsChannel, string> = {
-  tech: 'Hacker News Top Stories + 36Kr',
-  dev: 'V2EX Hot Topics + Hacker News',
-  zh: '少数派 RSS + 36Kr RSS',
+  tech: 'IT之家 + Solidot + Hacker News',
+  dev: 'V2EX 热议 + 阮一峰的网络日志',
+  zh: '少数派 + 爱范儿精选',
 };
 
 interface NewsResponse {
@@ -97,7 +97,8 @@ export default function HotNews() {
       runtime="edge"
       category="query"
       icon="Newspaper"
-      privacyNote="热闻来自 Hacker News、V2EX、少数派与 36Kr 等公开免 Key 资讯源；本站只做纯文本聚合，不跟踪您的阅读行为。"
+      layout="single"
+      privacyNote="热闻来自 IT之家、Solidot、Hacker News、V2EX、阮一峰博客、少数派与爱范儿等公开免 Key 资讯源；本站只做纯文本聚合，不跟踪您的阅读行为。"
       headerActions={
         <Button
           size="sm"
@@ -110,21 +111,23 @@ export default function HotNews() {
         </Button>
       }
     >
-      <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-5">
-        <section className="surface-card rounded-[var(--radius-card)] p-4">
-          <FluidSegmented
-            options={CHANNEL_OPTIONS}
-            value={channel}
-            onChange={(value) => {
-              setChannel(value);
-              setKeyword('');
-            }}
-            layoutId="hot-news-channel"
-            ariaLabel="热闻频道"
-            compact
-          />
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <div className="relative min-w-[200px] flex-1">
+      <div className="flex w-full min-w-0 flex-col gap-5">
+        <section className="surface-card rounded-[var(--radius-card)] p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="w-full sm:max-w-[340px]">
+              <FluidSegmented
+                options={CHANNEL_OPTIONS}
+                value={channel}
+                onChange={(value) => {
+                  setChannel(value);
+                  setKeyword('');
+                }}
+                layoutId="hot-news-channel"
+                ariaLabel="热闻频道"
+                compact
+              />
+            </div>
+            <div className="relative min-w-[220px] flex-1 sm:max-w-md">
               <Search
                 size={14}
                 strokeWidth={1.8}
@@ -138,16 +141,18 @@ export default function HotNews() {
                 className="h-9 w-full rounded-[var(--radius-control)] border border-line bg-elevated pl-8 pr-2.5 text-[13px] text-ink outline-none transition-natural placeholder:text-ink-faint focus:border-accent"
               />
             </div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-faint">
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-faint">
+            <span className="inline-flex items-center gap-1.5">
               <Rss size={13} strokeWidth={1.8} />
               {CHANNEL_HINTS[channel]}
             </span>
+            <span>
+              共 {filteredItems.length} 条
+              {keyword.trim() ? ` / 全部 ${items.length} 条` : ''}
+              {updatedAt ? ` · 更新于 ${formatRelativeTime(updatedAt)}` : ''}
+            </span>
           </div>
-          <p className="mt-2 text-[11px] text-ink-faint">
-            共 {filteredItems.length} 条
-            {keyword.trim() ? ` / 全部 ${items.length} 条` : ''}
-            {updatedAt ? ` · 更新于 ${formatRelativeTime(updatedAt)}` : ''}
-          </p>
         </section>
 
         {loading && (

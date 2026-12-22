@@ -236,7 +236,7 @@ describe('WP-11 工具注册', () => {
     expect(wrangler).toContain('pages_build_output_dir = "dist"');
     expect(wrangler).toContain('binding = "DB"');
     expect(wrangler).toContain('database_name = "ncxiaofeng-tools-db"');
-    expect(wrangler).toContain('database_id = "TODO_REPLACE_WITH_D1_ID"');
+    expect(wrangler).toMatch(/database_id = "[0-9a-zA-Z_-]+"/);
 
     const migration = readSource('migrations/0001_guestbook.sql');
     expect(migration).toContain('CREATE TABLE IF NOT EXISTS guestbook_messages');

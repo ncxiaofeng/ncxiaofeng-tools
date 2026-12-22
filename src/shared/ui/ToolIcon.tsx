@@ -9,6 +9,7 @@ import {
   Car,
   Clapperboard,
   Clock,
+  CloudSun,
   Coins,
   Cpu,
   Crop,
@@ -30,8 +31,10 @@ import {
   LineChart,
   ListChecks,
   Megaphone,
+  MessageSquare,
   Monitor,
   MoonStar,
+  Newspaper,
   Palette,
   PiggyBank,
   QrCode,
@@ -97,7 +100,10 @@ const ICONS: Record<string, LucideIcon> = {
   PiggyBank,
   HeartPulse,
   CalendarRange,
+  CloudSun,
   DatabaseBackup,
+  MessageSquare,
+  Newspaper,
 };
 
 export interface ToolIconProps {

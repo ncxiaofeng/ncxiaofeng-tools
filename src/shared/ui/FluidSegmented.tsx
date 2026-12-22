@@ -47,14 +47,14 @@ export function FluidSegmented<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(option.value)}
-            className={`relative z-0 flex-1 rounded-[var(--radius-pill)] text-center font-medium transition-natural ${
-              compact ? 'px-2 py-1 text-[12px]' : 'px-3 py-1.5 text-[12px]'
+            className={`relative z-0 flex-1 rounded-[var(--radius-pill)] text-center font-medium outline-none transition-natural focus-visible:ring-2 focus-visible:ring-accent/60 ${
+              compact ? 'px-2.5 py-1.5 text-[12px]' : 'px-3 py-1.5 text-[12px]'
             } ${active ? 'text-ink' : 'text-ink-soft hover:text-ink'}`}
           >
             {active && (
               <motion.span
                 layoutId={layoutId}
-                className="absolute inset-0 -z-10 rounded-[var(--radius-pill)] bg-surface shadow-[var(--rim-light)]"
+                className="absolute inset-0 -z-10 rounded-[var(--radius-pill)] border border-line-strong/80 bg-surface shadow-[var(--rim-light)]"
                 transition={transition}
               />
             )}

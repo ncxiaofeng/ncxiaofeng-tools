@@ -17,8 +17,11 @@ const SOURCE_TIMEOUT_MS = 5000;
 const HN_TOP_URL = 'https://hacker-news.firebaseio.com/v0/topstories.json';
 const HN_ITEM_URL = 'https://hacker-news.firebaseio.com/v0/item/';
 const V2EX_HOT_URL = 'https://www.v2ex.com/api/topics/hot.json';
+const ITHOME_FEED_URL = 'https://www.ithome.com/rss/';
+const SOLIDOT_FEED_URL = 'https://www.solidot.org/index.rss';
+const RUANYIFENG_FEED_URL = 'https://www.ruanyifeng.com/blog/atom.xml';
 const SSPAI_FEED_URL = 'https://sspai.com/feed';
-const KR36_FEED_URL = 'https://36kr.com/feed';
+const IFANR_FEED_URL = 'https://www.ifanr.com/feed';
 
 async function loadHackerNews(): Promise<NewsItem[]> {
   const ids = await fetchJson<unknown>(HN_TOP_URL, { timeoutMs: SOURCE_TIMEOUT_MS });
@@ -56,11 +59,21 @@ async function loadRss(url: string, source: string): Promise<NewsItem[]> {
 function loadSourcesForChannel(channel: NewsChannel): Array<Promise<NewsItem[]>> {
   switch (channel) {
     case 'tech':
-      return [loadHackerNews(), loadRss(KR36_FEED_URL, '36Kr')];
+      return [
+        loadRss(ITHOME_FEED_URL, 'IT之家'),
+        loadRss(SOLIDOT_FEED_URL, 'Solidot'),
+        loadHackerNews(),
+      ];
     case 'dev':
-      return [loadV2ex(), loadHackerNews()];
+      return [
+        loadV2ex(),
+        loadRss(RUANYIFENG_FEED_URL, '阮一峰博客'),
+      ];
     case 'zh':
-      return [loadRss(SSPAI_FEED_URL, '少数派'), loadRss(KR36_FEED_URL, '36Kr')];
+      return [
+        loadRss(SSPAI_FEED_URL, '少数派'),
+        loadRss(IFANR_FEED_URL, '爱范儿'),
+      ];
     default:
       return [];
   }

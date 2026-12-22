@@ -25,33 +25,24 @@ afterEach(() => {
 });
 
 describe('GET /api/news', () => {
-  it('channel=dev 时 V2EX 单源失败不拖垮 Hacker News 结果', async () => {
+  it('channel=dev 时 V2EX 单源失败不拖垮阮一峰博客结果', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('v2ex.com')) {
         throw new Error('v2ex timeout');
       }
-      if (url.includes('topstories.json')) {
-        return jsonResponse([101, 102]);
-      }
-      if (url.endsWith('/item/101.json')) {
-        return jsonResponse({
-          id: 101,
-          title: 'First story',
-          url: 'https://example.com/first',
-          score: 50,
-          time: 1_735_000_000,
-          type: 'story',
-        });
-      }
-      if (url.endsWith('/item/102.json')) {
-        return jsonResponse({
-          id: 102,
-          title: 'Second story',
-          score: 80,
-          time: 1_735_000_100,
-          type: 'story',
-        });
+      if (url.includes('ruanyifeng.com')) {
+        return new Response(
+          `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom">
+            <entry>
+              <title>科技爱好者周刊第 330 期</title>
+              <link href="https://www.ruanyifeng.com/blog/2026/12/weekly-330.html"/>
+              <id>tag:ruanyifeng:330</id>
+              <updated>2026-12-20T08:00:00Z</updated>
+            </entry>
+          </feed>`,
+          { status: 200, headers: { 'content-type': 'application/xml' } },
+        );
       }
       throw new Error(`unexpected ${url}`);
     });
@@ -67,16 +58,15 @@ describe('GET /api/news', () => {
     };
     expect(body.ok).toBe(true);
     expect(body.channel).toBe('dev');
-    expect(body.items).toHaveLength(2);
-    expect(body.items[0]?.title).toBe('Second story');
-    expect(body.items[0]?.url).toBe('https://news.ycombinator.com/item?id=102');
-    expect(body.items.every((item) => item.source === 'Hacker News')).toBe(true);
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]?.title).toBe('科技爱好者周刊第 330 期');
+    expect(body.items[0]?.source).toBe('阮一峰博客');
   });
 
-  it('channel=tech 时 36Kr RSS 失败仍返回 Hacker News', async () => {
+  it('channel=tech 时中文 RSS 失败仍返回 Hacker News', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes('36kr.com')) throw new Error('rss timeout');
+      if (url.includes('ithome.com') || url.includes('solidot.org')) throw new Error('rss timeout');
       if (url.includes('topstories.json')) return jsonResponse([201]);
       if (url.endsWith('/item/201.json')) {
         return jsonResponse({
@@ -103,7 +93,7 @@ describe('GET /api/news', () => {
     const okFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('topstories.json')) return jsonResponse([]);
-      if (url.includes('36kr.com')) throw new Error('rss timeout');
+      if (url.includes('ithome.com') || url.includes('solidot.org')) throw new Error('rss timeout');
       throw new Error(`unexpected ${url}`);
     });
     vi.stubGlobal('fetch', okFetch);
