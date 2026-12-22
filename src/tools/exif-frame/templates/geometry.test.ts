@@ -116,3 +116,49 @@ describe('WP-2.1 六套模板与快捷微调', () => {
     expect(isMobileUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe(false);
   });
 });
+
+describe('WP-2.2 水印字号与底栏排版比例', () => {
+  it.each(['pro-bar-dark', 'pro-bar-light'] as const)(
+    '%s 底栏高度与四档无衬线字号严格按短边比例计算',
+    (template) => {
+      const shortEdge = 3000;
+      const layout = computeFrameLayout(template, 4000, shortEdge);
+      expect(layout.padBottom).toBe(Math.round(shortEdge * 0.125));
+      expect(layout.titleFontSize).toBe(Math.round(shortEdge * 0.030));
+      expect(layout.subFontSize).toBe(Math.round(shortEdge * 0.020));
+      expect(layout.paramFontSize).toBe(Math.round(shortEdge * 0.024));
+      expect(layout.dateFontSize).toBe(Math.round(shortEdge * 0.019));
+      expect(layout.imageW).toBe(4000);
+      expect(layout.imageH).toBe(shortEdge);
+      expect(layout.padLeft).toBe(0);
+      expect(layout.padTop).toBe(0);
+      expect(layout.padRight).toBe(0);
+    },
+  );
+
+  it('pro-bar-dark 的外框与字号随 frameScale / fontScale 等比缩放', () => {
+    const shortEdge = 3000;
+    const layout = computeFrameLayout('pro-bar-dark', 4000, shortEdge, {
+      frameScale: 1.2,
+      fontScale: 1.1,
+    });
+    expect(layout.padBottom).toBe(Math.round(shortEdge * 0.125 * 1.2));
+    expect(layout.titleFontSize).toBe(Math.round(shortEdge * 0.030 * 1.1));
+    expect(layout.subFontSize).toBe(Math.round(shortEdge * 0.020 * 1.1));
+    expect(layout.paramFontSize).toBe(Math.round(shortEdge * 0.024 * 1.1));
+    expect(layout.dateFontSize).toBe(Math.round(shortEdge * 0.019 * 1.1));
+  });
+
+  it('dark-gallery 四周纯黑外框与居中双行字号按短边比例缩放', () => {
+    const shortEdge = 3000;
+    const layout = computeFrameLayout('dark-gallery', 4000, shortEdge);
+    expect(layout.padLeft).toBe(Math.round(shortEdge * 0.04));
+    expect(layout.padTop).toBe(Math.round(shortEdge * 0.04));
+    expect(layout.padRight).toBe(Math.round(shortEdge * 0.04));
+    expect(layout.padBottom).toBe(Math.round(shortEdge * 0.16));
+    expect(layout.titleFontSize).toBe(Math.round(shortEdge * 0.028));
+    expect(layout.metaFontSize).toBe(Math.round(shortEdge * 0.021));
+    expect(layout.imageW).toBe(4000);
+    expect(layout.imageH).toBe(shortEdge);
+  });
+});

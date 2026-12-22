@@ -373,7 +373,7 @@ export default function ExifFrameTool() {
         </div>
       }
     >
-      <div className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-canvas">
+      <div className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-canvas max-lg:min-h-[60vh]">
         {error && (
           <div className="flex shrink-0 items-center gap-2 border-b border-line bg-elevated px-3 py-1.5 text-[11px] text-ink-soft">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
@@ -381,7 +381,7 @@ export default function ExifFrameTool() {
           </div>
         )}
         {busy && (
-          <div className="flex shrink-0 items-center justify-between border-b border-line bg-elevated px-3 py-1.5 text-[10px] text-ink-soft">
+          <div className="flex shrink-0 items-center justify-between border-b border-line bg-elevated px-3 py-1.5 text-[11px] text-ink-soft">
             <span className="flex items-center gap-2">
               <LoaderCircle size={12} className="animate-spin" />
               正在串行处理，逐张释放临时位图…

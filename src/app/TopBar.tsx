@@ -13,7 +13,7 @@ export function TopBar() {
 
   return (
     <header className="glass sticky top-0 z-40 border-b border-line">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-4 px-5">
+      <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-5">
         <Link to="/" className="flex items-center gap-2.5 rounded-[var(--radius-control)]">
           <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-control)] bg-accent text-sm font-semibold text-accent-ink">
             枫

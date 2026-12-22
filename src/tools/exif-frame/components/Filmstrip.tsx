@@ -97,12 +97,12 @@ export function Filmstrip({
         className="flex h-12 w-[72px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-[6px] border border-dashed border-line-strong text-ink-faint transition-natural hover:border-accent hover:text-accent disabled:opacity-50"
       >
         <Plus size={16} strokeWidth={1.8} />
-        <span className="text-[9px]">添加</span>
+        <span className="text-[11px]">添加照片</span>
       </button>
 
       <div className="filmstrip-scroll flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
         {items.length === 0 ? (
-          <span className="truncate font-mono text-[10px] text-ink-faint">
+          <span className="truncate text-[12px] text-ink-faint">
             暂无照片 · 拖放或 Ctrl+V 添加
           </span>
         ) : (
@@ -124,14 +124,14 @@ export function Filmstrip({
                   className="block"
                 >
                   {item.error ? (
-                    <span className="flex h-12 w-[72px] items-center justify-center bg-elevated font-mono text-[9px] text-ink-faint">
+                    <span className="flex h-12 w-[72px] items-center justify-center bg-elevated text-[11px] text-ink-faint">
                       读取失败
                     </span>
                   ) : (
                     <Thumbnail item={item} />
                   )}
                 </button>
-                <span className="absolute bottom-0 left-0 rounded-tr-[4px] bg-canvas/85 px-1 font-mono text-[8px] text-ink-soft">
+                <span className="absolute bottom-0 left-0 rounded-tr-[4px] bg-canvas/85 px-1 font-mono text-[11px] tabular-nums text-ink-soft">
                   {String(index + 1).padStart(2, '0')}
                 </span>
                 <button
@@ -148,7 +148,7 @@ export function Filmstrip({
         )}
       </div>
 
-      <div className="hidden shrink-0 items-center gap-2 border-l border-line pl-3 font-mono text-[10px] tabular-nums text-ink-faint md:flex">
+      <div className="hidden shrink-0 items-center gap-2 border-l border-line pl-3 text-[12px] tabular-nums text-ink-soft md:flex">
         <span title="原图 → 输出像素">{originalPixels} → {outputPixels}</span>
         <span className="text-line-strong">·</span>
         <span>{colorSpace}</span>

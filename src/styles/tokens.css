@@ -35,9 +35,9 @@
   --radius-modal: 16px;
   --radius-pill: 9999px;
 
-  /* Studio 工作台：单行玻璃工具条高度 */
+  /* Studio 工作台：单行玻璃工具条高度与右侧属性面板宽度 */
   --studio-bar-h: 52px;
-  --studio-panel-w: 368px;
+  --studio-panel-w: 380px;
   --glass-strong: rgba(255, 255, 255, 0.88);
   --glow-color: rgba(255, 255, 255, 0.55);
 

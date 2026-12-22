@@ -27,19 +27,25 @@ interface BorderRatios {
   right: number;
   bottom: number;
   radius: number;
+  /** 左主行 / 居中主行字号（短边占比） */
   title: number;
+  /** 左副行字号（短边占比），兼容旧 metaFontSize */
   meta: number;
+  /** 右侧参数主行字号（短边占比） */
+  param: number;
+  /** 右侧日期副行字号（短边占比） */
+  date: number;
 }
 
 /** 所有尺寸均按原图短边比例定义，保证 1200px 与 8000px 视觉比例一致。 */
 export const TEMPLATE_RATIOS: Record<TemplateId, BorderRatios> = {
-  'pro-bar-dark': { left: 0, top: 0, right: 0, bottom: 0.1, radius: 0, title: 0.026, meta: 0.017 },
-  'pro-bar-light': { left: 0, top: 0, right: 0, bottom: 0.1, radius: 0, title: 0.026, meta: 0.017 },
-  'dark-gallery': { left: 0.045, top: 0.045, right: 0.045, bottom: 0.105, radius: 0, title: 0.026, meta: 0.019 },
-  'classic-white': { left: 0.055, top: 0.055, right: 0.055, bottom: 0.13, radius: 0, title: 0.024, meta: 0.018 },
-  'leica-bar': { left: 0, top: 0, right: 0, bottom: 0.085, radius: 0, title: 0.026, meta: 0.018 },
-  'glass-float': { left: 0.085, top: 0.085, right: 0.085, bottom: 0.085, radius: 0.022, title: 0.024, meta: 0.018 },
-  'polaroid-film': { left: 0.06, top: 0.06, right: 0.06, bottom: 0.19, radius: 0.006, title: 0.025, meta: 0.018 },
+  'pro-bar-dark': { left: 0, top: 0, right: 0, bottom: 0.125, radius: 0, title: 0.030, meta: 0.020, param: 0.024, date: 0.019 },
+  'pro-bar-light': { left: 0, top: 0, right: 0, bottom: 0.125, radius: 0, title: 0.030, meta: 0.020, param: 0.024, date: 0.019 },
+  'dark-gallery': { left: 0.04, top: 0.04, right: 0.04, bottom: 0.16, radius: 0, title: 0.028, meta: 0.021, param: 0.021, date: 0.021 },
+  'classic-white': { left: 0.055, top: 0.055, right: 0.055, bottom: 0.13, radius: 0, title: 0.030, meta: 0.020, param: 0.024, date: 0.019 },
+  'leica-bar': { left: 0, top: 0, right: 0, bottom: 0.085, radius: 0, title: 0.026, meta: 0.018, param: 0.018, date: 0.018 },
+  'glass-float': { left: 0.085, top: 0.085, right: 0.085, bottom: 0.085, radius: 0.022, title: 0.024, meta: 0.018, param: 0.018, date: 0.018 },
+  'polaroid-film': { left: 0.06, top: 0.06, right: 0.06, bottom: 0.19, radius: 0.006, title: 0.025, meta: 0.018, param: 0.018, date: 0.018 },
 };
 
 export interface FrameLayoutOptions {
@@ -129,6 +135,9 @@ export function computeFrameLayout(
     shortEdge,
     titleFontSize: Math.max(11, Math.round(shortEdge * ratios.title * fontScale)),
     metaFontSize: Math.max(9, Math.round(shortEdge * ratios.meta * fontScale)),
+    subFontSize: Math.max(9, Math.round(shortEdge * ratios.meta * fontScale)),
+    paramFontSize: Math.max(9, Math.round(shortEdge * ratios.param * fontScale)),
+    dateFontSize: Math.max(9, Math.round(shortEdge * ratios.date * fontScale)),
     cornerRadius: Math.round(shortEdge * ratios.radius * frameScale),
     frameScale,
     fontScale,

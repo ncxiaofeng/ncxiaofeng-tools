@@ -1,8 +1,8 @@
+import { ShieldCheck } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { FluidSegmented } from '../../../shared/ui';
 import type { ExifSnapshot } from '../engine/exifParser';
-import { composeCameraTitle } from '../engine/exifParser';
 import type { TemplateId } from '../templates';
 import type { FieldKey, ToolSettings } from '../types';
 import { ExportPanel } from './ExportPanel';
@@ -94,20 +94,12 @@ export function StudioPanel({
               onChange={onFieldChange}
               onUse35mmChange={onUse35mmChange}
             />
-            <section className="surface-card rounded-[var(--radius-card)] p-4">
-              <h2 className="text-[13px] font-semibold text-ink">检测到的拍摄信息</h2>
-              <p className="mt-2.5 font-mono text-[11px] leading-relaxed text-ink-soft">
-                {composeCameraTitle(exif.make, exif.model) || '未检测到相机信息'}
-                <br />
-                {[exif.focalLength, exif.aperture, exif.shutter, exif.iso].filter(Boolean).join('  ')
-                  || '未检测到拍摄参数'}
-              </p>
-              {exif.hasGps && (
-                <p className="mt-2.5 text-[10px] leading-relaxed text-ink-faint">
-                  检测到 GPS 定位信息 · 导出默认剔除，可在「导出」Tab 中关闭该隐私开关。
-                </p>
-              )}
-            </section>
+            {exif.hasGps && (
+              <div className="mt-3 flex items-center gap-2 rounded-[var(--radius-control)] border border-line bg-elevated px-3 py-2 text-[11px] text-ink-soft">
+                <ShieldCheck size={14} strokeWidth={1.8} className="shrink-0 text-accent" />
+                检测到 GPS 定位 · 导出默认剔除
+              </div>
+            )}
           </div>,
         )}
 

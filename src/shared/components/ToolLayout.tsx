@@ -68,14 +68,15 @@ export function ToolLayout({
 
   if (layout === 'studio') {
     return (
-      <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas">
+      // 扣除全局 TopBar 的 56px，锁定单视口，杜绝外层垂直滚动条与双滚动条。
+      <div className="flex h-[calc(100vh-56px)] min-h-0 flex-col bg-canvas max-lg:overflow-y-auto lg:overflow-hidden">
         <header className="glass-strong z-30 flex h-[var(--studio-bar-h)] shrink-0 items-center gap-2 border-b border-line px-4">
           {backLink}
           <span className="hidden h-4 w-px bg-line sm:block" aria-hidden="true" />
           <h1 className="shrink-0 truncate text-[13px] font-semibold tracking-tight text-ink">
             {title}
           </h1>
-          <span className="hidden truncate text-[11px] text-ink-faint lg:block">
+          <span className="hidden truncate text-[12px] text-ink-soft lg:block">
             {description}
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-2">

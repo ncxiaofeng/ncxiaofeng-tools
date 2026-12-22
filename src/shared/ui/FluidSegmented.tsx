@@ -48,7 +48,7 @@ export function FluidSegmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={`relative z-0 flex-1 rounded-[var(--radius-pill)] text-center font-medium transition-natural ${
-              compact ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-[12px]'
+              compact ? 'px-2 py-1 text-[12px]' : 'px-3 py-1.5 text-[12px]'
             } ${active ? 'text-ink' : 'text-ink-soft hover:text-ink'}`}
           >
             {active && (

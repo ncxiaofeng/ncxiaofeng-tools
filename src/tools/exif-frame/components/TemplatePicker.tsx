@@ -23,7 +23,7 @@ export function TemplatePicker({ value, onChange }: TemplatePickerProps) {
     <section className="rounded-[var(--radius-card)]">
       <div className="mb-2.5 flex items-center justify-between">
         <h2 className="text-[13px] font-semibold text-ink">相框模板</h2>
-        <span className="font-mono text-[10px] text-ink-faint">短边自适应</span>
+        <span className="text-[11px] text-ink-faint">短边自适应</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {TEMPLATE_IDS.map((id) => {
@@ -49,8 +49,8 @@ export function TemplatePicker({ value, onChange }: TemplatePickerProps) {
                 style={{ background: meta.swatch }}
               />
               <span className="min-w-0">
-                <span className="block truncate text-[11px] font-medium text-ink">{meta.name}</span>
-                <span className="block truncate font-mono text-[9px] text-ink-faint">{meta.hint}</span>
+                <span className="block truncate text-[12px] font-medium text-ink">{meta.name}</span>
+                <span className="block truncate text-[11px] text-ink-faint">{meta.hint}</span>
               </span>
             </button>
           );

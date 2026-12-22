@@ -64,7 +64,7 @@ function BrandTile({
           className="max-h-full max-w-full object-contain"
         />
       ) : (
-        <span className="truncate text-[10px] font-semibold text-ink-soft">{logo.label}</span>
+        <span className="truncate text-[11px] font-semibold text-ink-soft">{logo.label}</span>
       )}
     </button>
   );
@@ -81,15 +81,15 @@ export function StylePanel({
   const activeBrand = settings.logo === 'auto' ? autoLogo?.id ?? '' : settings.logo;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <TemplatePicker value={settings.template} onChange={onTemplateChange} />
 
       <section>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-[13px] font-semibold text-ink">快捷微调</h2>
-          <span className="font-mono text-[10px] text-ink-faint">原图 1:1 零重采样</span>
+          <span className="text-[11px] text-ink-faint">原图 1:1 零重采样</span>
         </div>
-        <div className="space-y-3 rounded-[var(--radius-card)] border border-line bg-surface p-3">
+        <div className="space-y-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-3">
           <Slider
             label="留白 / 边框比例"
             min={0.6}
@@ -107,7 +107,7 @@ export function StylePanel({
             onChange={(fontScale) => onSettingsChange({ fontScale })}
           />
           <div>
-            <span className="mb-1.5 block text-[11px] text-ink-soft">品牌标样式</span>
+            <span className="mb-1.5 block text-[12px] font-medium text-ink-soft">品牌标样式</span>
             <FluidSegmented
               layoutId="studio-logo-mode-pill"
               ariaLabel="品牌标样式"
@@ -118,7 +118,7 @@ export function StylePanel({
             />
           </div>
           <div>
-            <span className="mb-1.5 block text-[11px] text-ink-soft">社交无损画幅</span>
+            <span className="mb-1.5 block text-[12px] font-medium text-ink-soft">社交无损画幅</span>
             <FluidSegmented
               layoutId="studio-aspect-pill"
               ariaLabel="社交无损画幅"
@@ -134,7 +134,7 @@ export function StylePanel({
       <section>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-[13px] font-semibold text-ink">官方矢量品牌标</h2>
-          <span className="font-mono text-[10px] text-ink-faint">public/brand-logos</span>
+          <span className="text-[11px] text-ink-faint">public/brand-logos</span>
         </div>
         <div className="grid grid-cols-5 gap-1.5">
           <button

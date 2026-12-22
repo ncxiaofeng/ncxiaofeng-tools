@@ -39,7 +39,14 @@ export interface FrameLayout {
   imageW: number;
   imageH: number;
   shortEdge: number;
+  /** 主行字号（如 NIKON D5100 / 画廊居中品牌机型行） */
   titleFontSize: number;
+  /** 副行字号（如 NIKON CORPORATION），与 metaFontSize 同源 */
+  subFontSize: number;
+  /** 右侧参数主行字号（如 315mm f/9.5 1/180s ISO100） */
+  paramFontSize: number;
+  /** 右侧日期副行字号（如 2023.01.08 00:05:55） */
+  dateFontSize: number;
   metaFontSize: number;
   cornerRadius: number;
   frameScale: number;

@@ -5,7 +5,7 @@ import type { FrameLayout, LoadedLogo, TemplateDrawOptions } from './types';
 type DrawSource = CanvasImageSource;
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-const SANS = 'ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+export const SANS = 'ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 function trackedText(
@@ -81,6 +81,26 @@ function fitFont(
   return current;
 }
 
+/** 现代无衬线体启用等宽数字，令相机参数在左右双行中对齐更稳定。 */
+function enableTabularNums(ctx: Ctx): void {
+  const target = ctx as Ctx & { fontVariantNumeric?: string };
+  if ('fontVariantNumeric' in target) target.fontVariantNumeric = 'tabular-nums';
+}
+
+/** 以指定字重 / 字号测量无衬线文本宽度（不依赖等宽字体）。 */
+function measureSans(ctx: Ctx, text: string, weight: number, size: number): number {
+  ctx.font = `${weight} ${size}px ${SANS}`;
+  enableTabularNums(ctx);
+  return ctx.measureText(text).width;
+}
+
+/** 与 drawLogoBox 保持一致的真实宽高比宽度计算。 */
+function logoDrawWidth(logo: LoadedLogo | null, maxHeight: number, maxWidth: number): number {
+  if (!logo || !logo.aspectRatio) return 0;
+  const height = Math.max(1, Math.min(maxHeight, maxWidth / logo.aspectRatio));
+  return Math.min(maxWidth, height * logo.aspectRatio);
+}
+
 function roundRectPath(ctx: Ctx, x: number, y: number, width: number, height: number, radius: number): void {
   const r = Math.max(0, Math.min(radius, width / 2, height / 2));
   ctx.beginPath();
@@ -124,17 +144,22 @@ function drawLogoBox(
   return width;
 }
 
-/** 专业底栏（暗黑 / 纯白共用）：左下双行 + 右下「品牌标 | 竖线 | 双行参数」。 */
+/**
+ * 专业底栏（暗黑 / 纯白 / 经典白共用）：
+ * 左下双行 + 右侧官方标 | 竖线 | 左对齐双行参数（全无衬线，黄金三段式）。
+ */
 function proBar(
   ctx: Ctx,
   source: DrawSource,
   layout: FrameLayout,
   options: TemplateDrawOptions,
   dark: boolean,
+  classic = false,
 ): void {
   const primary = dark ? '#ffffff' : '#14161a';
-  const secondary = dark ? 'rgba(255,255,255,0.55)' : '#6b7280';
-  const divider = dark ? 'rgba(255,255,255,0.22)' : '#d93829';
+  const secondary = dark ? 'rgba(255,255,255,0.78)' : '#5b616e';
+  const dateColor = dark ? 'rgba(255,255,255,0.75)' : '#6b7280';
+  const divider = dark ? 'rgba(255,255,255,0.55)' : '#d93829';
 
   ctx.fillStyle = dark ? '#000000' : '#ffffff';
   ctx.fillRect(0, 0, layout.outW, layout.outH);
@@ -142,50 +167,68 @@ function proBar(
 
   const barTop = layout.imageY + layout.imageH;
   const barH = layout.padBottom;
-  const inset = Math.max(10, Math.round(layout.shortEdge * 0.022));
-  const gap = Math.max(6, Math.round(layout.shortEdge * 0.012));
-  const mainY = barTop + barH * 0.4;
-  const subY = barTop + barH * 0.73;
+  const inset = Math.max(10, Math.round(layout.shortEdge * 0.028));
+  const gap = Math.max(6, Math.round(layout.shortEdge * 0.016));
+  const mainY = barTop + barH * 0.37;
+  const subY = barTop + barH * 0.67;
+
+  if (classic) {
+    ctx.strokeStyle = 'rgba(17,19,24,0.14)';
+    ctx.lineWidth = Math.max(1, layout.shortEdge * 0.0015);
+    ctx.beginPath();
+    ctx.moveTo(inset, barTop + barH * 0.16);
+    ctx.lineTo(layout.outW - inset, barTop + barH * 0.16);
+    ctx.stroke();
+  }
 
   const mainText = options.fields.modelLine;
   const subText = options.fields.lensLine || options.fields.rawMake || options.fields.brand;
   const params = options.fields.paramsLine.replace(/\s+/g, ' ');
   const date = options.fields.dateLine;
 
-  ctx.font = `${layout.metaFontSize}px ${MONO}`;
-  const rightTextW = Math.max(ctx.measureText(params).width, ctx.measureText(date).width);
-  const logoMaxH = Math.min(barH * 0.5, layout.titleFontSize * 1.7);
-  const logoMaxW = Math.min(layout.shortEdge * 0.14, layout.outW * 0.16);
+  // 先测量右主行与右副行最大宽度，确定右侧文字块左边缘。
+  const rightBlockW = Math.max(
+    measureSans(ctx, params, 500, layout.paramFontSize),
+    measureSans(ctx, date, 400, layout.dateFontSize),
+  );
+  const rightTextX = layout.outW - inset - rightBlockW;
+  const dividerX = rightTextX - gap;
+
+  const logoMaxH = Math.round(barH * 0.54);
+  const logoMaxW = Math.round(layout.shortEdge * 0.16);
   const hasLogo = options.showLogo && Boolean(options.logo);
-  const logoW = hasLogo ? Math.min(logoMaxH * (options.logo?.aspectRatio ?? 1), logoMaxW) : 0;
-  const dividerX = layout.outW - inset - rightTextW - gap;
+  const logoW = hasLogo ? logoDrawWidth(options.logo ?? null, logoMaxH, logoMaxW) : 0;
   const logoX = dividerX - gap - logoW;
-  const leftMaxW = Math.max(24, logoX - gap - inset);
+  const leftMaxW = Math.max(24, (hasLogo ? logoX : dividerX) - gap - inset);
 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  fitFont(ctx, mainText, leftMaxW, layout.titleFontSize, 700, SANS);
+  enableTabularNums(ctx);
+  fitFont(ctx, mainText, leftMaxW, layout.titleFontSize, 500, SANS);
   ctx.fillStyle = primary;
   ctx.fillText(mainText, inset, mainY);
-  fitFont(ctx, subText, leftMaxW, layout.metaFontSize, 400, SANS);
+  fitFont(ctx, subText, leftMaxW, layout.subFontSize, 400, SANS);
   ctx.fillStyle = secondary;
   ctx.fillText(subText, inset, subY);
 
-  ctx.textAlign = 'right';
-  ctx.font = `${layout.metaFontSize}px ${MONO}`;
+  // 右侧两行统一左对齐，从 rightTextX 起笔，与竖线左侧留白恒定、两行左边缘齐平。
+  ctx.textAlign = 'left';
+  ctx.font = `500 ${layout.paramFontSize}px ${SANS}`;
   ctx.fillStyle = primary;
-  ctx.fillText(params, layout.outW - inset, mainY);
-  ctx.fillStyle = secondary;
-  ctx.fillText(date, layout.outW - inset, subY);
+  ctx.fillText(params, rightTextX, mainY);
+  ctx.font = `400 ${layout.dateFontSize}px ${SANS}`;
+  ctx.fillStyle = dateColor;
+  ctx.fillText(date, rightTextX, subY);
+
+  ctx.strokeStyle = divider;
+  ctx.lineWidth = Math.max(1.5, layout.shortEdge * 0.0018);
+  ctx.beginPath();
+  ctx.moveTo(dividerX, barTop + barH * 0.22);
+  ctx.lineTo(dividerX, barTop + barH * 0.78);
+  ctx.stroke();
 
   if (hasLogo) {
-    ctx.strokeStyle = divider;
-    ctx.lineWidth = Math.max(1, Math.round(layout.shortEdge * 0.0012));
-    ctx.beginPath();
-    ctx.moveTo(dividerX, barTop + barH * 0.22);
-    ctx.lineTo(dividerX, barTop + barH * 0.78);
-    ctx.stroke();
-    drawLogoBox(ctx, options, logoX, barTop + barH / 2, logoMaxH, logoMaxW);
+    drawLogoBox(ctx, options, logoX, barTop + barH * 0.52, logoMaxH, logoMaxW);
   }
   ctx.textAlign = 'left';
 }
@@ -201,8 +244,10 @@ function darkGallery(
   drawOriginal(ctx, source, layout);
 
   const centerX = layout.outW / 2;
-  const firstY = layout.imageY + layout.imageH + layout.padBottom * 0.38;
-  const secondY = layout.imageY + layout.imageH + layout.padBottom * 0.71;
+  const imageBottom = layout.imageY + layout.imageH;
+  const firstY = imageBottom + layout.padBottom * 0.36;
+  const secondY = imageBottom + layout.padBottom * 0.68;
+  const inset = Math.max(10, Math.round(layout.shortEdge * 0.04));
 
   const brand = options.fields.brand || '';
   const model = options.fields.modelLine;
@@ -211,6 +256,8 @@ function darkGallery(
     : model;
 
   ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  enableTabularNums(ctx);
   const segments: TextSegment[] = [];
   if (brand) {
     segments.push({ text: brand, font: `700 ${layout.titleFontSize}px ${SANS}`, color: '#ffffff' });
@@ -224,9 +271,14 @@ function darkGallery(
   }
   if (brand && modelShort) {
     segments.push({
-      text: `  |  ${brand}`,
+      text: '  |  ',
       font: `400 ${layout.titleFontSize}px ${SANS}`,
-      color: 'rgba(255,255,255,0.68)',
+      color: 'rgba(255,255,255,0.55)',
+    });
+    segments.push({
+      text: brand,
+      font: `400 ${layout.titleFontSize}px ${SANS}`,
+      color: 'rgba(255,255,255,0.9)',
     });
   }
   if (segments.length === 0) {
@@ -234,70 +286,23 @@ function darkGallery(
   }
   drawSegmentsCentered(ctx, segments, centerX, firstY);
 
-  ctx.font = `${layout.metaFontSize}px ${MONO}`;
-  ctx.fillStyle = 'rgba(255,255,255,0.78)';
-  trackedText(ctx, options.fields.paramsLine, centerX, secondY, layout.metaFontSize * 0.5);
+  const params = options.fields.paramsLine.replace(/\s+/g, '   ');
+  const paramSize = fitFont(ctx, params, Math.max(24, layout.outW - inset * 2), layout.metaFontSize, 400, SANS);
+  ctx.font = `400 ${paramSize}px ${SANS}`;
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.textAlign = 'center';
+  ctx.fillText(params, centerX, secondY);
+  ctx.textAlign = 'left';
 }
 
+/** 经典纯白相框：与专业底栏共用无衬线左对齐三段式，额外保留顶部细分隔线。 */
 function classicWhite(
   ctx: Ctx,
   source: DrawSource,
   layout: FrameLayout,
   options: TemplateDrawOptions,
 ): void {
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, layout.outW, layout.outH);
-  drawOriginal(ctx, source, layout);
-
-  const barTop = layout.imageY + layout.imageH;
-  const barHeight = layout.padBottom;
-  const inset = Math.max(8, Math.round(layout.padLeft * 0.55));
-  const gap = Math.max(6, Math.round(layout.shortEdge * 0.012));
-  const lineY = barTop + Math.round(barHeight * 0.16);
-  ctx.strokeStyle = 'rgba(17,19,24,0.14)';
-  ctx.lineWidth = Math.max(1, Math.round(layout.shortEdge * 0.0015));
-  ctx.beginPath();
-  ctx.moveTo(inset, lineY);
-  ctx.lineTo(layout.outW - inset, lineY);
-  ctx.stroke();
-
-  const logoMaxH = Math.min(barHeight * 0.5, layout.metaFontSize * 2.2);
-  const logoMaxW = Math.min(layout.shortEdge * 0.12, layout.outW * 0.14);
-  const hasLogo = options.showLogo && Boolean(options.logo);
-  const logoW = hasLogo ? Math.min(logoMaxH * (options.logo?.aspectRatio ?? 1), logoMaxW) : 0;
-  const logoX = layout.outW - inset - logoW;
-  const dividerX = logoX - gap;
-  const textRight = dividerX - gap;
-
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.font = `600 ${layout.titleFontSize}px ${SANS}`;
-  ctx.fillStyle = '#111318';
-  fitFont(ctx, options.fields.modelLine, Math.max(24, textRight - inset), layout.titleFontSize, 600, SANS);
-  ctx.fillText(options.fields.modelLine, inset, barTop + barHeight * 0.46);
-  ctx.font = `${layout.metaFontSize}px ${SANS}`;
-  ctx.fillStyle = '#5b616e';
-  const sub = options.fields.lensLine || options.fields.rawMake;
-  fitFont(ctx, sub, Math.max(24, textRight - inset), layout.metaFontSize, 400, SANS);
-  ctx.fillText(sub, inset, barTop + barHeight * 0.76);
-
-  ctx.textAlign = 'right';
-  ctx.font = `${layout.metaFontSize}px ${MONO}`;
-  ctx.fillStyle = '#111318';
-  ctx.fillText(options.fields.paramsLine, textRight, barTop + barHeight * 0.46);
-  ctx.fillStyle = '#5b616e';
-  ctx.fillText(options.fields.dateLine, textRight, barTop + barHeight * 0.76);
-
-  if (hasLogo) {
-    ctx.strokeStyle = 'rgba(17,19,24,0.2)';
-    ctx.lineWidth = Math.max(1, Math.round(layout.shortEdge * 0.0012));
-    ctx.beginPath();
-    ctx.moveTo(dividerX, barTop + barHeight * 0.26);
-    ctx.lineTo(dividerX, barTop + barHeight * 0.74);
-    ctx.stroke();
-    drawLogoBox(ctx, options, logoX, barTop + barHeight / 2, logoMaxH, logoMaxW);
-  }
-  ctx.textAlign = 'left';
+  proBar(ctx, source, layout, options, false, true);
 }
 
 function leicaBar(
