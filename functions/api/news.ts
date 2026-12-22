@@ -11,7 +11,8 @@ import {
 } from '../lib/news';
 import type { PagesFunction } from '../lib/types';
 
-const CACHE_HEADERS = { 'cache-control': 'public, max-age=600' };
+const CACHE_HEADERS = { 'cache-control': 'public, max-age=180' };
+const NO_STORE_HEADERS = { 'cache-control': 'no-store' };
 const SOURCE_TIMEOUT_MS = 5000;
 
 const HN_TOP_URL = 'https://hacker-news.firebaseio.com/v0/topstories.json';
@@ -82,6 +83,8 @@ function loadSourcesForChannel(channel: NewsChannel): Array<Promise<NewsItem[]>>
 export const onRequestGet: PagesFunction = async ({ request }) => {
   const url = new URL(request.url);
   const channel = parseNewsChannel(url.searchParams.get('channel'));
+  // 手动刷新（fresh=1）必须绕过 CDN 与浏览器缓存：仍照常拉取上游，但响应禁止缓存。
+  const bypassCache = url.searchParams.get('fresh') === '1';
 
   const settled = await Promise.allSettled(loadSourcesForChannel(channel));
   const fulfilled = settled.filter(
@@ -95,5 +98,8 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
     30,
   );
   const feed = buildNewsFeed(channel, items);
-  return jsonResponse({ ok: true, ...feed }, { headers: CACHE_HEADERS });
+  return jsonResponse(
+    { ok: true, ...feed },
+    { headers: bypassCache ? NO_STORE_HEADERS : CACHE_HEADERS },
+  );
 };

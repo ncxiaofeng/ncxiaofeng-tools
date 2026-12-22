@@ -50,7 +50,7 @@ describe('GET /api/news', () => {
 
     const response = await onRequestGet(context('https://tools.example/api/news?channel=dev'));
     expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toBe('public, max-age=600');
+    expect(response.headers.get('cache-control')).toBe('public, max-age=180');
     const body = (await response.json()) as {
       ok: boolean;
       channel: string;
@@ -87,6 +87,43 @@ describe('GET /api/news', () => {
     const body = (await response.json()) as { items: Array<{ title: string }> };
     expect(body.items).toHaveLength(1);
     expect(body.items[0]?.title).toBe('Tech story');
+  });
+
+  it('fresh=1 时照常拉取上游，但返回 no-store 绕过 CDN 与浏览器缓存', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('v2ex.com')) {
+        return jsonResponse([
+          {
+            id: 9001,
+            title: 'V2EX 手动刷新热帖',
+            url: 'https://v2ex.com/t/9001',
+            content: '手动刷新时拉取到的上游内容',
+            replies: 12,
+            node: { title: '分享创造' },
+          },
+        ]);
+      }
+      if (url.includes('ruanyifeng.com')) throw new Error('ruanyifeng timeout');
+      throw new Error(`unexpected ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await onRequestGet(
+      context('https://tools.example/api/news?channel=dev&fresh=1&_t=1735000000000'),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = (await response.json()) as {
+      ok: boolean;
+      channel: string;
+      items: Array<{ title: string }>;
+    };
+    expect(body.ok).toBe(true);
+    expect(body.channel).toBe('dev');
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]?.title).toBe('V2EX 手动刷新热帖');
+    expect(fetchMock).toHaveBeenCalled();
   });
 
   it('未知频道回退 tech；全部源失败时返回 502', async () => {

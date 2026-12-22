@@ -54,12 +54,16 @@ export default function HotNews() {
     };
   }, []);
 
-  const loadNews = useCallback(async (targetChannel: HotNewsChannel) => {
+  const loadNews = useCallback(async (targetChannel: HotNewsChannel, fresh = false) => {
     const seq = ++requestId.current;
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`/api/news?channel=${targetChannel}`);
+      // 仅手动刷新绕过浏览器与 CDN 缓存；首次加载与频道切换继续走可缓存接口。
+      const url = fresh
+        ? `/api/news?channel=${targetChannel}&fresh=1&_t=${Date.now()}`
+        : `/api/news?channel=${targetChannel}`;
+      const response = await fetch(url);
       let payload: unknown = null;
       try {
         payload = await response.json();
@@ -104,7 +108,7 @@ export default function HotNews() {
           size="sm"
           variant="secondary"
           icon={<RefreshCw size={14} strokeWidth={1.8} className={loading ? 'animate-spin' : ''} />}
-          onClick={() => void loadNews(channel)}
+          onClick={() => void loadNews(channel, true)}
           disabled={loading}
         >
           刷新
@@ -166,7 +170,7 @@ export default function HotNews() {
           <div role="alert" className="surface-card rounded-[var(--radius-card)] p-5">
             <p className="text-[13px] font-medium text-accent">资讯加载失败</p>
             <p className="mt-1 text-[12px] leading-relaxed text-ink-soft">{error}</p>
-            <Button size="sm" className="mt-3" onClick={() => void loadNews(channel)}>
+            <Button size="sm" className="mt-3" onClick={() => void loadNews(channel, true)}>
               重试
             </Button>
           </div>
@@ -187,7 +191,7 @@ export default function HotNews() {
                   清空筛选
                 </Button>
               ) : (
-                <Button size="sm" onClick={() => void loadNews(channel)}>
+                <Button size="sm" onClick={() => void loadNews(channel, true)}>
                   重新加载
                 </Button>
               )

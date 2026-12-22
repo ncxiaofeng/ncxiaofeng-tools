@@ -20,7 +20,10 @@ import { pointerGlowLeave, pointerGlowMove } from '../shared/hooks/usePointerGlo
 import { useAppStore } from '../shared/store';
 import { FluidSegmented } from '../shared/ui';
 import { ToolIcon } from '../shared/ui/ToolIcon';
+import { HomeMobileDock, type HomeMobilePanel } from './HomeMobileDock';
+import { HomeRightRail } from './HomeRightRail';
 import { HomeSidebar, type HomeView } from './HomeSidebar';
+import { HomeWeatherStrip } from './HomeWeatherStrip';
 import { ToolCard, ToolRow } from './ToolCard';
 
 type CategoryFilter = 'all' | ToolCategory;
@@ -67,8 +70,8 @@ function ToolGrid({ tools, density }: { tools: readonly ToolMeta[]; density: Den
       data-density={density}
       className={
         density === 'cards'
-          ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3'
-          : 'grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3'
+          ? 'grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3'
+          : 'grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-2'
       }
     >
       {tools.map((tool) =>
@@ -137,6 +140,7 @@ export function HomePage() {
   const [category, setCategory] = useState<ToolCategory | null>(null);
   const [query, setQuery] = useState('');
   const [density, setDensity] = useState<Density>('cards');
+  const [mobilePanel, setMobilePanel] = useState<HomeMobilePanel | null>(null);
   const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
   const pendingScroll = useRef<string | null>(null);
@@ -284,14 +288,17 @@ export function HomePage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_70%)] opacity-60"
         />
-        <div className="relative mx-auto max-w-[1440px] px-5 pb-7 pt-7 sm:px-6 sm:pb-8 sm:pt-8">
+        <div className="relative mx-auto max-w-[1520px] px-5 pb-7 pt-7 sm:px-6 sm:pb-8 sm:pt-8">
           <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-7">
             {/* 左侧主区 */}
             <div className="flex flex-col justify-center">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-pill)] border border-line bg-surface px-3 py-1.5 text-[11px] tracking-wide text-ink-soft shadow-[var(--rim-light)]">
-                <ShieldCheck size={13} strokeWidth={1.8} aria-hidden="true" />
-                本地优先 · 零上传 · 原画质
-              </span>
+              <div className="flex flex-wrap items-start gap-2">
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-pill)] border border-line bg-surface px-3 py-1.5 text-[11px] tracking-wide text-ink-soft shadow-[var(--rim-light)]">
+                  <ShieldCheck size={13} strokeWidth={1.8} aria-hidden="true" />
+                  本地优先 · 零上传 · 原画质
+                </span>
+                <HomeWeatherStrip />
+              </div>
               <h1 className="mt-4 max-w-[600px] text-3xl font-semibold leading-[1.15] tracking-tight text-ink sm:text-[38px] xl:text-[42px]">
                 把复杂的工具，
                 <br className="hidden sm:block" />
@@ -480,9 +487,9 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 主体：左侧粘性目录 + 右侧分节内容 */}
-      <div className="mx-auto max-w-[1440px] px-5 pb-16 pt-5 sm:px-6 sm:pt-6">
-        <div className="lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-8">
+      {/* 主体：左侧粘性目录 + 中间工具分节 + 宽屏右侧热闻/留言边栏 */}
+      <div className="mx-auto max-w-[1520px] px-5 pb-16 pt-5 sm:px-6 sm:pt-6">
+        <div className="lg:grid lg:grid-cols-[204px_minmax(0,1fr)_284px] lg:gap-6 xl:grid-cols-[220px_minmax(0,1fr)_304px] xl:gap-7">
           <HomeSidebar
             view={view}
             category={category}
@@ -583,8 +590,12 @@ export function HomePage() {
               )}
             </section>
           </div>
+
+          {mobilePanel === null && <HomeRightRail />}
         </div>
       </div>
+
+      <HomeMobileDock openPanel={mobilePanel} onOpenPanelChange={setMobilePanel} />
     </div>
   );
 }
