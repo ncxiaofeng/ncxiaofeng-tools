@@ -1,0 +1,11 @@
+name = "ncxiaofeng-tools"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "dist"
+
+# WP-11：留言板 D1 数据库绑定。
+# 首次部署前请执行 `wrangler d1 create ncxiaofeng-tools-db`，
+# 将返回的 database_id 替换下方占位值，并执行 `wrangler d1 migrations apply`。
+[[d1_databases]]
+binding = "DB"
+database_name = "ncxiaofeng-tools-db"
+database_id = "57798f51-bb02-4262-a04a-8fd120ebcfe7"
