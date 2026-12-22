@@ -162,3 +162,42 @@ describe('WP-2.2 水印字号与底栏排版比例', () => {
     expect(layout.imageH).toBe(shortEdge);
   });
 });
+
+describe('WP-2.3 glass-float 居中偏上悬浮卡片留白', () => {
+  it('左右宽裕留白、上窄下宽底栏与圆角按短边比例缩放，原图严格 1:1', () => {
+    const shortEdge = 3000;
+    const origW = 4000;
+    const layout = computeFrameLayout('glass-float', origW, shortEdge);
+    expect(layout.padLeft).toBe(Math.round(shortEdge * 0.16));
+    expect(layout.padRight).toBe(layout.padLeft);
+    expect(layout.padTop).toBe(Math.round(shortEdge * 0.08));
+    expect(layout.padBottom).toBe(Math.round(shortEdge * 0.175));
+    expect(layout.cornerRadius).toBe(Math.round(shortEdge * 0.014));
+    expect(layout.titleFontSize).toBe(Math.round(shortEdge * 0.028));
+    expect(layout.metaFontSize).toBe(Math.round(shortEdge * 0.020));
+    expect(layout.imageW).toBe(origW);
+    expect(layout.imageH).toBe(shortEdge);
+    expect(layout.imageX).toBe(layout.padLeft);
+    expect(layout.imageY).toBe(layout.padTop);
+    expect(layout.outW).toBe(origW + layout.padLeft + layout.padRight);
+    expect(layout.outH).toBe(shortEdge + layout.padTop + layout.padBottom);
+  });
+
+  it('frameScale / fontScale 等比缩放留白与字号，原图仍零重采样', () => {
+    const shortEdge = 3000;
+    const origW = 4000;
+    const layout = computeFrameLayout('glass-float', origW, shortEdge, {
+      frameScale: 1.2,
+      fontScale: 1.1,
+    });
+    expect(layout.padLeft).toBe(Math.round(shortEdge * 0.16 * 1.2));
+    expect(layout.padRight).toBe(layout.padLeft);
+    expect(layout.padTop).toBe(Math.round(shortEdge * 0.08 * 1.2));
+    expect(layout.padBottom).toBe(Math.round(shortEdge * 0.175 * 1.2));
+    expect(layout.cornerRadius).toBe(Math.round(shortEdge * 0.014 * 1.2));
+    expect(layout.titleFontSize).toBe(Math.round(shortEdge * 0.028 * 1.1));
+    expect(layout.metaFontSize).toBe(Math.round(shortEdge * 0.020 * 1.1));
+    expect(layout.imageW).toBe(origW);
+    expect(layout.imageH).toBe(shortEdge);
+  });
+});

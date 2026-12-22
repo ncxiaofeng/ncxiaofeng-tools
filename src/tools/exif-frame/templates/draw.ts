@@ -8,26 +8,35 @@ type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export const SANS = 'ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
-function trackedText(
-  ctx: Ctx,
-  text: string,
-  x: number,
-  y: number,
-  spacing: number,
-  align: 'left' | 'center' | 'right' = 'center',
-): void {
-  if (!text) return;
-  const chars = Array.from(text);
-  const widths = chars.map((char) => ctx.measureText(char).width);
-  const total = widths.reduce((sum, width) => sum + width, 0) + spacing * (chars.length - 1);
-  let cursor = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
-  const previousAlign = ctx.textAlign;
-  ctx.textAlign = 'left';
-  chars.forEach((char, index) => {
-    ctx.fillText(char, cursor, y);
-    cursor += widths[index]! + spacing;
-  });
-  ctx.textAlign = previousAlign;
+export interface VerticalLines {
+  topY: number;
+  bottomY: number;
+  blockHeight: number;
+}
+
+/**
+ * 单行 / 双行文本块在指定垂直中心严格居中。
+ * 双行时整个文本块（顶行上沿至底行下沿）的几何中心精确等于 centerY。
+ */
+export function computeVerticalLines(
+  centerY: number,
+  hasTop: boolean,
+  hasBottom: boolean,
+  topSize: number,
+  bottomSize: number,
+  lineGap: number,
+): VerticalLines {
+  if (hasTop && hasBottom) {
+    const blockHeight = topSize + lineGap + bottomSize;
+    return {
+      topY: centerY - blockHeight / 2 + topSize / 2,
+      bottomY: centerY + blockHeight / 2 - bottomSize / 2,
+      blockHeight,
+    };
+  }
+  if (hasTop) return { topY: centerY, bottomY: centerY, blockHeight: topSize };
+  if (hasBottom) return { topY: centerY, bottomY: centerY, blockHeight: bottomSize };
+  return { topY: centerY, bottomY: centerY, blockHeight: 0 };
 }
 
 interface TextSegment {
@@ -169,15 +178,17 @@ function proBar(
   const barH = layout.padBottom;
   const inset = Math.max(10, Math.round(layout.shortEdge * 0.028));
   const gap = Math.max(6, Math.round(layout.shortEdge * 0.016));
-  const mainY = barTop + barH * 0.37;
-  const subY = barTop + barH * 0.67;
+  const lineGap = Math.max(4, Math.round(layout.shortEdge * 0.008));
+  // classic-white 顶部有细分隔线，中线取细线下方可用区域的中点。
+  const topRuleY = classic ? barTop + barH * 0.16 : barTop;
+  const barMidY = (topRuleY + barTop + barH) / 2;
 
   if (classic) {
     ctx.strokeStyle = 'rgba(17,19,24,0.14)';
     ctx.lineWidth = Math.max(1, layout.shortEdge * 0.0015);
     ctx.beginPath();
-    ctx.moveTo(inset, barTop + barH * 0.16);
-    ctx.lineTo(layout.outW - inset, barTop + barH * 0.16);
+    ctx.moveTo(inset, topRuleY);
+    ctx.lineTo(layout.outW - inset, topRuleY);
     ctx.stroke();
   }
 
@@ -185,6 +196,23 @@ function proBar(
   const subText = options.fields.lensLine || options.fields.rawMake || options.fields.brand;
   const params = options.fields.paramsLine.replace(/\s+/g, ' ');
   const date = options.fields.dateLine;
+
+  const leftLines = computeVerticalLines(
+    barMidY,
+    Boolean(mainText),
+    Boolean(subText),
+    layout.titleFontSize,
+    layout.subFontSize,
+    lineGap,
+  );
+  const rightLines = computeVerticalLines(
+    barMidY,
+    Boolean(params),
+    Boolean(date),
+    layout.paramFontSize,
+    layout.dateFontSize,
+    lineGap,
+  );
 
   // 先测量右主行与右副行最大宽度，确定右侧文字块左边缘。
   const rightBlockW = Math.max(
@@ -204,31 +232,45 @@ function proBar(
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   enableTabularNums(ctx);
-  fitFont(ctx, mainText, leftMaxW, layout.titleFontSize, 500, SANS);
-  ctx.fillStyle = primary;
-  ctx.fillText(mainText, inset, mainY);
-  fitFont(ctx, subText, leftMaxW, layout.subFontSize, 400, SANS);
-  ctx.fillStyle = secondary;
-  ctx.fillText(subText, inset, subY);
+  if (mainText) {
+    fitFont(ctx, mainText, leftMaxW, layout.titleFontSize, 500, SANS);
+    ctx.fillStyle = primary;
+    ctx.fillText(mainText, inset, leftLines.topY);
+  }
+  if (subText) {
+    fitFont(ctx, subText, leftMaxW, layout.subFontSize, 400, SANS);
+    ctx.fillStyle = secondary;
+    ctx.fillText(subText, inset, leftLines.bottomY);
+  }
 
   // 右侧两行统一左对齐，从 rightTextX 起笔，与竖线左侧留白恒定、两行左边缘齐平。
   ctx.textAlign = 'left';
-  ctx.font = `500 ${layout.paramFontSize}px ${SANS}`;
-  ctx.fillStyle = primary;
-  ctx.fillText(params, rightTextX, mainY);
-  ctx.font = `400 ${layout.dateFontSize}px ${SANS}`;
-  ctx.fillStyle = dateColor;
-  ctx.fillText(date, rightTextX, subY);
+  if (params) {
+    ctx.font = `500 ${layout.paramFontSize}px ${SANS}`;
+    enableTabularNums(ctx);
+    ctx.fillStyle = primary;
+    ctx.fillText(params, rightTextX, rightLines.topY);
+  }
+  if (date) {
+    ctx.font = `400 ${layout.dateFontSize}px ${SANS}`;
+    enableTabularNums(ctx);
+    ctx.fillStyle = dateColor;
+    ctx.fillText(date, rightTextX, rightLines.bottomY);
+  }
 
+  const dividerHalf = Math.min(
+    barH * 0.38,
+    Math.max(barH * 0.28, rightLines.blockHeight / 2 + lineGap / 2),
+  );
   ctx.strokeStyle = divider;
   ctx.lineWidth = Math.max(1.5, layout.shortEdge * 0.0018);
   ctx.beginPath();
-  ctx.moveTo(dividerX, barTop + barH * 0.22);
-  ctx.lineTo(dividerX, barTop + barH * 0.78);
+  ctx.moveTo(dividerX, barMidY - dividerHalf);
+  ctx.lineTo(dividerX, barMidY + dividerHalf);
   ctx.stroke();
 
   if (hasLogo) {
-    drawLogoBox(ctx, options, logoX, barTop + barH * 0.52, logoMaxH, logoMaxW);
+    drawLogoBox(ctx, options, logoX, barMidY, logoMaxH, logoMaxW);
   }
   ctx.textAlign = 'left';
 }
@@ -245,8 +287,18 @@ function darkGallery(
 
   const centerX = layout.outW / 2;
   const imageBottom = layout.imageY + layout.imageH;
-  const firstY = imageBottom + layout.padBottom * 0.36;
-  const secondY = imageBottom + layout.padBottom * 0.68;
+  const barMidY = imageBottom + layout.padBottom / 2;
+  const lineGap = Math.max(4, Math.round(layout.padBottom * 0.08));
+  const lines = computeVerticalLines(
+    barMidY,
+    true,
+    true,
+    layout.titleFontSize,
+    layout.metaFontSize,
+    lineGap,
+  );
+  const firstY = lines.topY;
+  const secondY = lines.bottomY;
   const inset = Math.max(10, Math.round(layout.shortEdge * 0.04));
 
   const brand = options.fields.brand || '';
@@ -360,19 +412,46 @@ function glassFloat(
   ctx.fillStyle = '#0b0d11';
   ctx.fillRect(0, 0, layout.outW, layout.outH);
 
-  // 仅底层背景做模糊放大压暗；前景原图仍然 1:1 绘制。
+  // 底层原图强高斯模糊放大铺满，保持自然通透亮度（绝不压成死黑）。
   const blurScale = Math.max(layout.outW / layout.origW, layout.outH / layout.origH) * 1.08;
   const bgW = layout.origW * blurScale;
   const bgH = layout.origH * blurScale;
   const blurable = ctx as CanvasRenderingContext2D;
-  blurable.filter = `blur(${Math.max(4, Math.round(layout.shortEdge * 0.035))}px) brightness(0.48)`;
+  blurable.filter = `blur(${Math.max(4, Math.round(layout.shortEdge * 0.055))}px) brightness(0.88) saturate(1.12)`;
   ctx.drawImage(source, (layout.outW - bgW) / 2, (layout.outH - bgH) / 2, bgW, bgH);
   blurable.filter = 'none';
 
+  // 柔和四周暗角：中心完全透明，边缘平滑压暗至 0.52，托起底部白色文字。
+  const outerRadius = Math.hypot(layout.outW, layout.outH) / 2;
+  const vignette = ctx.createRadialGradient(
+    layout.outW / 2,
+    layout.outH / 2,
+    Math.min(layout.outW, layout.outH) * 0.18,
+    layout.outW / 2,
+    layout.outH / 2,
+    outerRadius,
+  );
+  vignette.addColorStop(0, 'rgba(0,0,0,0)');
+  vignette.addColorStop(0.55, 'rgba(0,0,0,0.06)');
+  vignette.addColorStop(0.82, 'rgba(0,0,0,0.34)');
+  vignette.addColorStop(1, 'rgba(0,0,0,0.52)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, layout.outW, layout.outH);
+
+  // 底部边缘再叠一层线性渐暗，稳稳承托无底框的双行白字。
+  const shadeTop = layout.imageY + layout.imageH - layout.padBottom * 0.35;
+  const bottomShade = ctx.createLinearGradient(0, shadeTop, 0, layout.outH);
+  bottomShade.addColorStop(0, 'rgba(0,0,0,0)');
+  bottomShade.addColorStop(0.55, 'rgba(0,0,0,0.34)');
+  bottomShade.addColorStop(1, 'rgba(0,0,0,0.60)');
+  ctx.fillStyle = bottomShade;
+  ctx.fillRect(0, shadeTop, layout.outW, layout.outH - shadeTop);
+
+  // 前景悬浮原图：柔和深沉立体阴影 + 圆角裁剪 1:1 贴图 + 极细高光描边。
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = Math.max(8, Math.round(layout.shortEdge * 0.04));
-  ctx.shadowOffsetY = Math.max(3, Math.round(layout.shortEdge * 0.012));
+  ctx.shadowColor = 'rgba(0,0,0,0.52)';
+  ctx.shadowBlur = Math.max(8, Math.round(layout.shortEdge * 0.045));
+  ctx.shadowOffsetY = Math.max(3, Math.round(layout.shortEdge * 0.014));
   ctx.fillStyle = '#000000';
   roundRectPath(ctx, layout.imageX, layout.imageY, layout.imageW, layout.imageH, layout.cornerRadius);
   ctx.fill();
@@ -384,17 +463,44 @@ function glassFloat(
   drawOriginal(ctx, source, layout);
   ctx.restore();
 
-  const pillHeight = Math.max(30, Math.round(layout.padBottom * 0.62));
-  const pillWidth = Math.min(layout.outW - layout.padLeft * 2, Math.max(220, layout.origW * 0.72));
-  const pillX = (layout.outW - pillWidth) / 2;
-  const pillY = layout.imageY + layout.imageH + (layout.padBottom - pillHeight) / 2;
-  ctx.fillStyle = 'rgba(11,13,17,0.72)';
-  roundRectPath(ctx, pillX, pillY, pillWidth, pillHeight, pillHeight / 2);
-  ctx.fill();
-  ctx.fillStyle = '#f3f4f6';
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.lineWidth = 1;
+  roundRectPath(ctx, layout.imageX, layout.imageY, layout.imageW, layout.imageH, layout.cornerRadius);
+  ctx.stroke();
+  ctx.restore();
+
+  // 底部双行纯白无衬线字，直接落在模糊暗角上，彻底删除黑色胶囊底框。
+  const barTop = layout.imageY + layout.imageH;
+  const modelLine = options.fields.modelLine;
+  const params = options.fields.paramsLine.replace(/\s+/g, ' ');
+  const lineGap = Math.max(4, Math.round(layout.padBottom * 0.08));
+  const lines = computeVerticalLines(
+    barTop + layout.padBottom * 0.50,
+    Boolean(modelLine),
+    Boolean(params),
+    layout.titleFontSize,
+    layout.metaFontSize,
+    lineGap,
+  );
+
+  ctx.save();
   ctx.textBaseline = 'middle';
-  ctx.font = `${layout.metaFontSize}px ${MONO}`;
-  trackedText(ctx, options.fields.paramsLine, layout.outW / 2, pillY + pillHeight / 2, layout.metaFontSize * 0.18);
+  ctx.textAlign = 'center';
+  enableTabularNums(ctx);
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 6;
+  if (modelLine) {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${layout.titleFontSize}px ${SANS}`;
+    ctx.fillText(modelLine, layout.outW / 2, lines.topY);
+  }
+  if (params) {
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.font = `400 ${layout.metaFontSize}px ${SANS}`;
+    ctx.fillText(params, layout.outW / 2, lines.bottomY);
+  }
+  ctx.restore();
 }
 
 function polaroidFilm(
@@ -409,20 +515,51 @@ function polaroidFilm(
 
   const inset = Math.max(10, Math.round(layout.padLeft * 0.8));
   const base = layout.imageY + layout.imageH;
-  ctx.fillStyle = '#332e28';
+  const barMidY = base + layout.padBottom / 2;
+  const lineGap = Math.max(4, Math.round(layout.padBottom * 0.08));
+  const leftTop = options.fields.signature || options.fields.modelLine;
+  const leftBottom = options.fields.paramsLine;
+  const rightTop = options.fields.location;
+  const rightBottom = options.fields.dateLine;
+  const leftLines = computeVerticalLines(
+    barMidY,
+    Boolean(leftTop),
+    Boolean(leftBottom),
+    layout.titleFontSize,
+    layout.metaFontSize,
+    lineGap,
+  );
+  const rightLines = computeVerticalLines(
+    barMidY,
+    Boolean(rightTop),
+    Boolean(rightBottom),
+    layout.metaFontSize,
+    layout.metaFontSize,
+    lineGap,
+  );
+
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.font = `italic ${layout.titleFontSize}px Georgia, 'Times New Roman', serif`;
-  ctx.fillText(options.fields.signature || options.fields.modelLine, inset, base + layout.padBottom * 0.42);
-  ctx.font = `${layout.metaFontSize}px ${MONO}`;
-  ctx.fillStyle = '#6b6358';
-  ctx.fillText(options.fields.paramsLine, inset, base + layout.padBottom * 0.74);
+  if (leftTop) {
+    ctx.fillStyle = '#332e28';
+    ctx.font = `italic ${layout.titleFontSize}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText(leftTop, inset, leftLines.topY);
+  }
+  if (leftBottom) {
+    ctx.font = `${layout.metaFontSize}px ${MONO}`;
+    ctx.fillStyle = '#6b6358';
+    ctx.fillText(leftBottom, inset, leftLines.bottomY);
+  }
 
   ctx.textAlign = 'right';
-  ctx.font = `italic ${layout.metaFontSize}px Georgia, 'Times New Roman', serif`;
-  ctx.fillText(options.fields.location, layout.outW - inset, base + layout.padBottom * 0.42);
-  ctx.font = `${layout.metaFontSize}px ${MONO}`;
-  ctx.fillText(options.fields.dateLine, layout.outW - inset, base + layout.padBottom * 0.74);
+  if (rightTop) {
+    ctx.font = `italic ${layout.metaFontSize}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText(rightTop, layout.outW - inset, rightLines.topY);
+  }
+  if (rightBottom) {
+    ctx.font = `${layout.metaFontSize}px ${MONO}`;
+    ctx.fillText(rightBottom, layout.outW - inset, rightLines.bottomY);
+  }
   ctx.textAlign = 'left';
 }
 

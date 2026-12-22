@@ -189,3 +189,67 @@
   - 新模板（含 `pro-bar-dark` / `pro-bar-light`）与比例缩放/社交画幅扩展的几何不变量（原图区域始终严格等于 `(origW, origH)`，零重采样、零裁切，且社交画幅输出比例误差在像素取整 ±2px 内）；
   - `FieldControls` 渲染无重复标签文本。
 - `npm run build` 0 错误。
+
+
+---
+
+## WP-3：首批高频图像工具组（7 项纯前端 / WASM 零上传工具）
+
+> 所有工具强制复用 `ToolLayout`、`useFileDrop`、`useClipboardPaste` 与统一「暗房光学极简 × 瑞士高光编辑风」设计语言（明暗双模式、1px Rim Light、FluidSegmented 弹簧胶囊、12–13px 舒适字号），全部在 `src/registry/tools.ts` 中通过 `React.lazy` 注册为 `status: 'ready'`，首页主包体积不得明显膨胀。
+
+### 1. 工具清单与核心技术契约
+1. **`image-compress`（高保真图片压缩与格式转换，`runtime: 'wasm'`，`featured: true`）**：
+   - 支持单张与多张图片（JPEG / PNG / WebP）拖放、`Ctrl+V` 粘贴与批量 ZIP 导出。
+   - 复用 `@jsquash/jpeg`（MozJPEG WASM）与浏览器原生 WebP/PNG 编码，支持输出格式切换（`jpeg` / `webp` / `png`）、画质滑块（`10–100`）、最大宽/高限制（等比缩放）、保留/抹除元数据选项。
+   - 配套可复用组件 `src/shared/components/ImageCompare.tsx`：左右平滑拖拽分割线实时对比「原图 vs 压缩后」，清晰展示原大小、压缩后大小与节省比例（`-%`）。
+2. **`image-editor`（图片裁剪、旋转与调色，`runtime: 'local'`）**：
+   - 支持自由裁剪 + 预设比例（`自由` / `1:1` / `4:3` / `16:9` / `3:4` / `4:5`）、90° 顺逆时针旋转、水平/垂直翻转、亮度/对比度/饱和度/灰度/暖色复古实时滤镜滑块，无损导出 PNG / JPEG / WebP。
+3. **`grid-split`（九宫格与多宫格切图，`runtime: 'local'`）**：
+   - 支持 `3×3`、`2×2`、`3×2`、`3×1` 及自定义行列（`1–6`），支持居中正方形裁切或原比例切分、导出间距预览，一键批量下载 `.zip`（`jszip`）或单格保存。
+4. **`image-stitch`（长图与多图拼接，`runtime: 'local'`）**：
+   - 支持多图拖入、上移/下移排序、删除；支持**竖向长图拼接**与**横向全景拼接**、统一宽/高对齐模式、自定义间距与背景色（透明/纯白/纯黑），1:1 高清导出。
+5. **`exif-cleaner`（EXIF 查看与批量无损抹除，`runtime: 'local'`）**：
+   - 复用 `exifr` 解析并分组展示相机参数、时间、尺寸与 **GPS 位置隐私高亮警告**。
+   - **纯二进制零重编码抹除引擎 (`engine/stripMetadata.ts`)**：
+     - 对 JPEG：直接解析段结构，保留 `SOI`、`DQT`/`DHT`/`SOF`/`DRI`/`SOS` 及熵编码数据与 `EOI`，移除全部 `APP1–APP15`（保留必要 `APP0` JFIF）与 `COM` 注释段——**像素 100% 零重编码、零画质损失**！
+     - 对 PNG：直接解析 chunk，移除 `eXIf`、`tEXt`、`zTXt`、`iTXt`、`tIME` 等元数据 chunk，完整保留 `IHDR`/`PLTE`/`tRNS`/`IDAT`/`IEND` 与 `iCCP`/`sRGB`（可选）。
+   - 支持单张下载与批量 ZIP 导出。
+6. **`qrcode-studio`（二维码生成与识别，`runtime: 'local'`）**：
+   - **生成模式**（使用 `qrcode`）：输入文本/链接实时生成高清二维码，支持前景色/背景色、容错级别（L/M/Q/H）、静区边距、可选中心小图标嵌入，支持导出 PNG 与 SVG。
+   - **解码模式**（使用 `jsqr`）：拖放/粘贴二维码图片，纯本地离线解析文本并一键复制（识别为链接时提供安全外链按钮）。
+7. **`color-palette`（图片取色器与中日传统色库，`runtime: 'local'`）**：
+   - **图片吸色与主色提取**：上传/粘贴图片点击或悬停精准吸色，自动提取 6 色主调色板，实时输出并一键复制 `HEX` / `RGB` / `HSL` / `OKLCH`。
+   - **精选中国传统色 & 日本传统色离线词库**：内置 ≥ 48 种精选经典中日传统色（含中文名、拼音/日文假名、HEX、色系筛选与搜索），点击色卡一键复制色值。
+
+### 2. WP-3 验收标准
+- `npx tsc --noEmit` 0 错误。
+- `npm run test` 全绿（0 失败、0 跳过），保留 WP-1/WP-2 全部 89 项既有测试无退化，并新增纯逻辑与冒烟单测覆盖：
+  - `stripMetadata.ts`：合成含 `APP1`(EXIF+GPS) + `COM` 的 JPEG 经二进制剥离后，`FF D8`..`FF D9` 完整、`exifr` 读不到任何 EXIF/GPS、扫描数据逐字节一致；PNG 剥离 `eXIf`/`tEXt` 后 `IHDR`/`IDAT`/`IEND` 完好；
+  - `grid-split` 切片矩形几何计算（无越界、覆盖完整、像素取整准确）；
+  - `image-stitch` 横竖拼接总尺寸与各图偏移几何计算；
+  - `color-palette` 色彩空间转换（HEX ↔ RGB ↔ HSL ↔ OKLCH 精度断言）与传统色检索；
+  - `ToolRegistry` 完整性与新工具路由冒烟测试。
+- `npm run build` 0 错误（确认各工具独立分包）。
+
+---
+
+## WP-4：首批高频文本 / 开发 / 计算工具组（10 项纯前端工具）
+
+> 全部零后端离线运行，统一复用 `ToolLayout`、暗房光学极简双主题与舒适字号，注册入 `src/registry/tools.ts`（`status: 'ready'`，`React.lazy` 按需加载）。
+
+### 1. 工具清单与核心契约
+1. **`json-studio`（JSON 格式化、Diff 对比与转 TypeScript，`runtime: 'local'`，`featured: true`）**：格式化（2/4 空格）、压缩、语法错误精确行号提示、双栏 JSON 结构化 Diff 高亮、一键生成干净 TypeScript `interface`。
+2. **`markdown-preview`（Markdown 实时预览与导出，`runtime: 'local'`）**：左右分屏实时渲染（支持 GFM 表格/代码高亮/任务列表，使用安全无 XSS 渲染方案），支持导出 HTML 与复制富文本。
+3. **`text-stats`（字数统计、去重、排序与拆分，`runtime: 'local'`）**：实时统计中文字数、英文词数、字符数（含/不含空格）、行数、段落数、预估阅读时间；一键按行去重、升/降序排列、去空行、正则批量替换。
+4. **`regex-tester`（正则表达式实时测试器，`runtime: 'local'`）**：支持 `g/i/m/s/u` 标志位切换、匹配项高亮与捕获组列表、常用中文正则预设（手机号、邮箱、身份证、URL、IPv4、日期等）一键填入。
+5. **`codec-hash`（Base64 / URL / Unicode / Hash 编解码，`runtime: 'local'`）**：Base64（完整 UTF-8 中文支持）、URL、Unicode (`\uXXXX`) 双向编解码，以及 Web Crypto API 实时计算 SHA-1 / SHA-256 / SHA-512（及轻量纯 TS MD5）。
+6. **`password-uuid`（密码与 UUID 批量生成器，`runtime: 'local'`）**：使用 `crypto.getRandomValues`（严禁 `Math.random`！）生成高强度随机密码（长度、字符集、排除易混淆字符、熵值与强度指示）及批量 UUID v4 / ULID。
+7. **`mortgage-calc`（房贷与提前还贷计算器，`runtime: 'local'`，`featured: true`）**：支持商业贷/公积金/组合贷、等额本息 vs 等额本金完整逐月还款计划表、**提前还贷测算**（缩短年限 vs 减少月供对比，精确计算节省总利息）。
+8. **`unit-converter`（全能单位换算，`runtime: 'local'`）**：长度、面积、体积、重量、温度、速度、数据存储（B/KB/MB/GB/TB/KiB）、时间 8 大类即时双向换算。
+9. **`relative-calc`（中国亲戚称呼计算器，`runtime: 'local'`）**：按键式关系链输入（父/母/兄/弟/姐/妹/夫/妻/子/女）、支持性别切换与双向称呼反查（我叫 TA / TA 叫我）。
+10. **`rmb-uppercase`（数字与金额转中文大写，`runtime: 'local'`）**：精准转换人民币大写（如 `10050.08` → `壹万零伍拾元零捌分`），严格处理连续零、整数元整、负数、大额（万亿级）边界，一键复制。
+
+### 2. WP-4 验收标准
+- `npx tsc --noEmit` 0 错误。
+- `npm run test` 全绿（0 失败、0 跳过），保留既有全部测试无退化，并新增核心算法单测全覆盖：JSON 转 TS & Diff、Codec/Hash（含中文 Base64 与已知 MD5/SHA256 向量）、密码生成（`crypto` 字符集边界）、房贷等额本息/本金与提前还贷省息计算精度、单位换算（含摄氏/华氏/开尔文）、人民币大写全边界用例（0、连续零、角分、万亿）、亲戚称呼链。
+- `npm run build` 0 错误（全部工具独立分包）。

@@ -13,7 +13,7 @@ export {
   type FrameLayoutOptions,
   type TemplateId,
 } from './geometry';
-export { drawFrame, TEMPLATE_DRAWERS } from './draw';
+export { computeVerticalLines, drawFrame, TEMPLATE_DRAWERS, type VerticalLines } from './draw';
 export {
   BRAND_LOGOS,
   NO_LOGO,

@@ -44,7 +44,7 @@ export const TEMPLATE_RATIOS: Record<TemplateId, BorderRatios> = {
   'dark-gallery': { left: 0.04, top: 0.04, right: 0.04, bottom: 0.16, radius: 0, title: 0.028, meta: 0.021, param: 0.021, date: 0.021 },
   'classic-white': { left: 0.055, top: 0.055, right: 0.055, bottom: 0.13, radius: 0, title: 0.030, meta: 0.020, param: 0.024, date: 0.019 },
   'leica-bar': { left: 0, top: 0, right: 0, bottom: 0.085, radius: 0, title: 0.026, meta: 0.018, param: 0.018, date: 0.018 },
-  'glass-float': { left: 0.085, top: 0.085, right: 0.085, bottom: 0.085, radius: 0.022, title: 0.024, meta: 0.018, param: 0.018, date: 0.018 },
+  'glass-float': { left: 0.16, top: 0.08, right: 0.16, bottom: 0.175, radius: 0.014, title: 0.028, meta: 0.020, param: 0.020, date: 0.020 },
   'polaroid-film': { left: 0.06, top: 0.06, right: 0.06, bottom: 0.19, radius: 0.006, title: 0.025, meta: 0.018, param: 0.018, date: 0.018 },
 };
 
