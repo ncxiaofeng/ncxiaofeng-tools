@@ -1,0 +1,16 @@
+# 全局基础安全响应头（不开启 COEP，避免影响普通静态资源）
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-XSS-Protection: 0
+
+# WP-2 未来音视频工具使用 SharedArrayBuffer，仅对这些路由开启隔离策略。
+/tool/video-*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+/tool/audio-*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

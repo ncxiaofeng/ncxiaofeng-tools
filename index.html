@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="小枫工具箱 FengTools —— 数据不出浏览器、即开即用、原画质无损的现代 Web 全能工具站。图片、文本、音视频、计算与日常工具一站集齐。"
+    />
+    <meta name="theme-color" content="#D93829" />
+    <title>小枫工具箱 · FengTools</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // 首屏防主题闪烁：在 React 挂载前同步读取持久化主题并写入 <html>。
+      (function () {
+        var root = document.documentElement;
+        var theme = 'system';
+        try {
+          var raw = localStorage.getItem('fengtools-app');
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            var persisted = parsed && parsed.state && parsed.state.theme;
+            if (persisted === 'light' || persisted === 'dark' || persisted === 'system') {
+              theme = persisted;
+            }
+          }
+        } catch (e) {
+          /* 坏 JSON 或损坏的 localStorage：忽略并使用跟随系统 */
+        }
+        var prefersDark = false;
+        try {
+          prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        } catch (e) {
+          /* 旧浏览器忽略 */
+        }
+        var isDark = theme === 'dark' || (theme === 'system' && prefersDark);
+        root.classList.toggle('dark', isDark);
+        root.dataset.theme = theme;
+        root.style.colorScheme = isDark ? 'dark' : 'light';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

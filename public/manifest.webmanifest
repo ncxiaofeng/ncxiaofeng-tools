@@ -1,0 +1,19 @@
+{
+  "name": "小枫工具箱 · FengTools",
+  "short_name": "FengTools",
+  "description": "数据不出浏览器、即开即用、原画质无损的现代 Web 全能工具站。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAFAF9",
+  "theme_color": "#D93829",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
