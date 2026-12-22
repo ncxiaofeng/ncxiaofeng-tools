@@ -115,7 +115,12 @@
 
 > 基于真实相机原图实测反馈与参考样图（图 2 经典暗黑底栏 + Nikon 彩色方标；图 3 D7000 极简暗黑画廊居中双行；对标 FocaFrame / Photix Mark 工作台交互），对 `ToolLayout` 与 `src/tools/exif-frame/` 进行体验与视觉全面升级。
 
-### 1. Studio 全宽专业工作台布局（彻底消除拥挤与长滚动）
+### 1. Studio 全宽专业工作台布局与高审美交互（严格落实 UI 设计优先准则）
+- **视觉与动效铁律（对齐 `ui-design-aesthetics.md`）**：
+  - **风格统一**：延续「暗房光学极简 × 瑞士高光编辑风」，≤4 个核心色阶，严禁紫蓝渐变、廉价霓虹与厚重脏阴影；首页、Studio 工作台、命令面板与明暗双模式共用同一套语义 Token、圆角与动效曲线。
+  - **动态明暗自适应玻璃与 1px 边缘高光**：顶部悬浮条、画布底部胶片队列浮层、属性面板分组胶囊采用半透明压暗/提亮底色 + `backdrop-filter: blur(16px)` + `1px` Rim Light（`inset 0 1px 0`）与微弱内发光，确保前景文字在任何深浅照片或滚动内容上高可读。
+  - **流体连续形变（引入 `motion` / `motion/react` 弹簧物理阻尼）**：右侧属性面板的 3 个 Tab（`样式 / 信息 / 导出`）、品牌标模式分段器、社交画幅分段器均使用带 `layoutId` 的弹簧连续滑动液态胶囊（`type: 'spring', stiffness: 420, damping: 32`）；Tab 内容切换与弹窗展开采用柔和位移/透明度阻尼过渡，杜绝生硬瞬间硬切，同时尊重 `prefers-reduced-motion`。
+  - **微光联结感（鸿蒙沉浸光感启发）**：模板卡片、品牌 Logo 格子、主按钮在 hover / active / focus 时提供克制的局部跟手微光（radial-gradient pointer highlight）与相邻边框的细微光学呼应。
 - **`ToolLayout` 新增 `layout="studio"` 模式**（保留现有 `split` / `single` 兼容 WP-1 全部测试）：
   - 顶部单行紧凑工具栏（高度约 `52px`，全宽 `px-4`，不再额外堆叠 200px 的大号 Page Hero 标题区）：左侧返回首页 + 工具名 + `RuntimeBadge`，右侧收藏按钮 + `headerActions`（`导出当前张` 与 `全部导出 ZIP` 常驻直达）。
   - 桌面端（`lg+`）主体采用**固定视口高度左右分屏**（`h-[calc(100vh-52px)]`）：
@@ -123,28 +128,33 @@
       - 中央超大低干扰暗房预览画布（自适应缩放完整展示当前照片，支持切换「适应窗口 / 实际细节」，无照片时居中展示优雅的拖放 & `Ctrl+V` 上传引导）。
       - 画布底部一条紧凑的**胶片缩略图队列条（Filmstrip）**：横向展示已添加照片的真实缩略图（含文件名与删除按钮）+ 快捷「+ 添加照片」按钮 + 右侧紧凑单行元信息（原图尺寸 → 输出像素、色域、大小）。
     - **右侧属性面板（固定宽度 `360px`–`380px`，独立垂直滚动，左边框分隔）**：
-      - 顶部采用 3 段式 Segmented Tab：**「样式」** / **「信息」** / **「导出」**，彻底告别左侧超长竖排滚动条与文字折行。
+      - 顶部采用 3 段式流体胶囊 Tab：**「样式」** / **「信息」** / **「导出」**，彻底告别左侧超长竖排滚动条与文字折行。
 - **修复控件与告警 Bug**：
   - 修复 `FieldControls` 中 `Switch` 与外部标签重复渲染“使用 35mm 等效焦距”的问题（所有开关均保持单标签、干净右对齐）。
   - 修正 16.7MP 告警策略：仅在移动端环境（或输出总像素 > 50MP）时默认显示温和的提示条；桌面端普通 16MP–24MP 相机原图（如 `4928 × 3264`）**不得**弹出刺眼红框警告（仍保留在「导出」Tab 内的可选安全缩放开关）。
 
-### 2. 高质量相机品牌矢量标 (`templates/brandLogos.ts`)
-- 彻底废弃简陋圆点占位符，重绘 16 个主流相机品牌的**高识别度精良纯矢量 SVG**：
-  - 支持两种渲染风格模式（用户可在「样式」Tab 切换：`官方原色` / `单色自适应` / `不显示`）：
-    - **官方原色模式（默认）**：精确还原经典品牌视觉特征，例如：
-      - **Nikon**：经典方形黄底（`#FFE600` 带微斜光束渐变）+ 粗斜体黑色 `Nikon` 标识（对标用户参考图 2）；
-      - **Leica**：经典徕卡红圆标（`#E20613`）+ 优雅白色手写感 `Leica`；
-      - **Canon**：经典佳能红（`#BC0024`）精修字标；
-      - **Sony**：经典粗衬线 `SONY` 字标（深底白字 / 浅底黑字）；
-      - **Fujifilm**：经典富士字标与红色/绿色标志点缀；
-      - **Hasselblad**：经典 `H` 徽标 + `HASSELBLAD`；
-      - **Xiaomi**：经典橙色超椭圆标（`#FF6900`）+ 白色 `mi`；
-      - **Apple / Olympus (OM System) / Panasonic (LUMIX) / Pentax / Ricoh / Sigma / DJI / OPPO / vivo / Huawei**：均提供辨识度高、比例考究、无文字裁切的矢量 SVG。
-    - **单色自适应模式**：所有品牌标统一使用模板前景色（深底纯白、浅底深炭黑），极简克制。
-- **Canvas 绘制比例与防加载失败**：
-  - 每个 `BrandLogo` 显式声明固有 `aspectRatio`（如 Nikon 方标 `1:1`、Leica 圆标 `1:1`、Canon/Sony 横标 `3.5:1` 等），绘制时严格按固有宽高比计算 `width × height`，**严禁压扁变形或与右侧文字重叠**。
-  - 图标加载使用可靠的 `Image` + SVG Data URL（明确设置 `width`/`height` 属性在 `<svg>` 根标签上，避免部分浏览器 `drawImage` 绘制无显式尺寸 SVG 时渲染为空白！），并缓存已解码图像。
-  - 在「样式」Tab 的品牌选择器中直接展示清晰的品牌图标与名称。
+### 2. 官方现成相机品牌矢量标 (`public/brand-logos/*.svg` + `templates/brandLogos.ts`)
+- **严禁手画或重绘任何品牌 SVG！**所有相机/手机/镜头品牌矢量标均直接引用仓库 `public/brand-logos/` 下已落盘的开源官方矢量文件（来源于 `HiSeatown/Camera-Logos-SVG`）：
+  - Nikon：`nikon-icon-color.svg`（经典方形黄底标，对标参考图 2）、`nikon-color.svg`、`nikon-white.svg`、`nikon-black.svg`
+  - Canon：`canon-color.svg`、`canon-white.svg`、`canon-black.svg`
+  - Sony：`sony-white.svg`、`sony-black.svg`、`sony-alpha-white.svg`、`sony-alpha-black.svg`
+  - Fujifilm：`fujifilm-color.svg`、`fujifilm-white.svg`、`fujifilm-black.svg`
+  - Leica：`leica-color.svg`、`leica-white.svg`、`leica-black.svg`
+  - Hasselblad：`hasselblad-white.svg`、`hasselblad-black.svg`
+  - Apple：`apple-white.svg`、`apple-black.svg`
+  - Xiaomi：`xiaomi-color.svg`、`xiaomi-white.svg`、`xiaomi-black.svg`
+  - Panasonic / Lumix：`panasonic-color.svg`、`lumix-white.svg`、`lumix-black.svg`
+  - Ricoh：`ricoh-color.svg`
+  - Sigma：`sigma-white.svg`、`sigma-black.svg`
+  - DJI：`dji-white.svg`、`dji-black.svg`
+  - OPPO / vivo / Huawei / ZEISS / OnePlus / GoPro / Insta360：均使用对应 `*-color.svg` / `*-white.svg` / `*-black.svg`。
+- **双模式自动选图**：
+  - `brand`（官方原色，默认）：优先选 `colorUrl`（如 Nikon 优先 `/brand-logos/nikon-icon-color.svg`，无原色文件时按模板底色自动选 `whiteUrl` 或 `blackUrl`）；
+  - `mono`（单色自适应）：深色底栏选 `whiteUrl`，浅色底栏选 `blackUrl`；
+  - `none`：不显示 Logo。
+- **零变形、防空白加载机制**：
+  - `loadLogoImage` 加载 `/brand-logos/*.svg` 时，通过 `fetch` 读取 SVG 文本并解析其 `viewBox`（若根 `<svg>` 缺少显式 `width`/`height` 属性则自动注入与 `viewBox` 一致的整数 `width`/`height` 后转 Blob/Data URL 给 `Image` 解码，彻底杜绝部分浏览器 `drawImage` 绘制无显式宽高 SVG 时出现空白或模糊！），并按已解码图像的真实 `naturalWidth / naturalHeight`（而非猜测值）等比缩放绘制，**严禁压扁或与文字重叠**；加载结果按 URL 缓存。
+  - 在「样式」Tab 的品牌选择器中直接用 `<img>` 展示真实官方品牌标预览。
 
 ### 3. 模板体系升级（精准复刻参考图 2 & 3 + 自由参数微调）
 升级为 **6 套高定模板**（保持 `dark-gallery` 等已有 `TemplateId` 向后兼容，新增模板按清晰 ID 扩展）：
@@ -175,7 +185,7 @@
 ### 5. WP-2.1 验收标准
 - `npx tsc --noEmit` 0 错误。
 - `npm run test` 全绿（0 失败、0 跳过），保留并兼容此前全部 51 项测试，新增覆盖：
-  - 所有 16 个品牌 SVG 均具备显式 `width`/`height` 与 `viewBox` 及合法 `aspectRatio`、支持官方原色与单色双模式；
+  - 品牌注册表校验测试：所有品牌条目指向的文件均真实存在于 `public/brand-logos/`，且 `ensureSvgDimensions()` 工具函数能为缺失显式 `width`/`height` 的 SVG 自动按 `viewBox` 补齐尺寸并算出准确宽高比；
   - 新模板（含 `pro-bar-dark` / `pro-bar-light`）与比例缩放/社交画幅扩展的几何不变量（原图区域始终严格等于 `(origW, origH)`，零重采样、零裁切，且社交画幅输出比例误差在像素取整 ±2px 内）；
   - `FieldControls` 渲染无重复标签文本。
 - `npm run build` 0 错误。
