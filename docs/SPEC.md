@@ -396,3 +396,65 @@
   - `data-backup`：备份 JSON 序列化/反序列化、坏格式拦截、覆盖与合并恢复策略测试；
   - 5 个新工具路由冒烟测试。
 - `npm run build` 0 错误（全部工具独立分包，首页主包保持轻量）。
+
+
+---
+
+## WP-9：首页信息架构与高审美 Bento + 分区目录重构
+
+> 彻底解决 47+ 工具平铺在大网格中难以区分、寻找成本高的问题，全面贯彻 `ui-design-aesthetics.md`（暗房光学极简 × 瑞士高光编辑风、1px Rim Light、动态压暗玻璃、`FluidSegmented` 弹簧液态胶囊、`usePointerGlow` 微光联结）。
+
+### 1. 首页信息架构升级 (`src/app/HomePage.tsx`, `src/app/ToolCard.tsx`, `src/app/HomeSidebar.tsx`)
+1. **紧凑首屏 + 旗舰 Bento 展柜**（取代原巨型空白 Hero）：
+   - 左侧：极简标题 + **内嵌实时搜索输入框**（输入即时过滤全站工具，也可点击/按 `⌘K` 打开命令面板）+ 热门场景快捷词胶囊（如 `EXIF 水印`、`PDF`、`压缩`、`房贷`、`2048`、`记账`）。
+   - 右侧 Bento 展柜：
+     - 主位卡：旗舰「EXIF 摄影外框水印」精装入口（带暗房微缩视觉徽记 + 跟手微光）；
+     - 辅位卡 1：**「手气不错 · 发现有趣」**（从标记为趣味/创意的工具池如幻影坦克、拼豆、2048、数独、舒尔特、决定转盘、人生小格、手持弹幕中用 `crypto.getRandomValues` 随机直达一项）；
+     - 辅位卡 2：**「离线就绪 · 数据备份」**（展示已上线工具总数、纯本地零上传宣言，点击直达 `/tool/data-backup`）。
+2. **左侧粘性目录导航 (`HomeSidebar.tsx`)**：
+   - 桌面端（`lg+`）主体采用 `lg:grid-cols-[220px_minmax(0,1fr)]`：左侧粘性目录包含：
+     - **快捷视角**：`全部（按分类分节）`、`精选推荐`、`有趣好玩`、`我的收藏`（有值时）、`最近使用`（有值时）；
+     - **8 大领域分类**：带 Lucide 图标与实时已上线数量角标，点击聚焦该分类或平滑滚动到对应分区。
+   - 移动端自动收敛为顶部紧凑横向可滚动胶囊条。
+3. **按 8 大领域分节展示 + 视图密度切换（彻底告别 47 张卡混排平铺！）**：
+   - 在默认「全部」视角且无搜索词时，**严禁把全部工具混排成一个平铺大网格**——必须按 **8 大分类分节渲染**，每个分节具备清晰标题、领域图标、一句话简介、工具计数角标与充足的节间留白；
+   - 提供 `FluidSegmented` 视图切换：**「卡片」**（精炼紧凑的 3 列卡片，去除冗余空白高度，带 `usePointerGlow` 局部跟手微光与 1px Rim Light）与 **「紧凑列表」**（高密度双列/三列单行条目，1 屏可扫 24+ 工具）；
+   - 在 `ToolMeta` 中新增可选 `tags?: ('fun' | 'popular' | 'new')[]`（或 `fun?: boolean`），为趣味创意工具打标，支撑「有趣好玩」快捷聚合与「手气不错」随机发现。
+   - 保持现有 `smoke.test.tsx` 全部核心断言兼容（首页 Hero、分类筛选、`Cmd+K`、收藏、最近使用）。
+
+### 2. WP-9 验收标准
+- `npx tsc --noEmit` 0 错误。
+- `npm run test` 全绿（0 失败、0 跳过），保留既有 605 项测试全绿，新增单测覆盖首页分类分节渲染、实时搜索过滤、视图密度切换与「有趣好玩」筛选。
+- `npm run build` 0 错误。
+
+---
+
+## WP-10：AI 创意与识图工坊（纯前端 BYOK + 一键智谱免费档预设，不接入百炼）
+
+> 基于对话 `5cd9db95` 调研结论：**严禁接入阿里云百炼**；采用纯前端 BYOK（浏览器直连 OpenAI 兼容接口，不经作者服务器、零运维成本），内置**智谱 BigModel 免费档**一键预设（`GLM-4.7-Flash` 文本 / `GLM-4.6V-Flash` 识图，国内直连、限速不限量）以及本地 Ollama / 自定义 OpenAI 兼容端点。
+
+### 1. 纯前端 AI 通用底座 (`src/shared/ai/`)
+- **`src/shared/ai/providers.ts`**：内置预设配置（严禁硬编码任何真实密钥！）：
+  - `zhipu-free-text`：智谱 BigModel 免费文本（`https://open.bigmodel.cn/api/paas/v4`，模型 `glm-4.7-flash`）
+  - `zhipu-free-vision`：智谱 BigModel 免费识图（`https://open.bigmodel.cn/api/paas/v4`，模型 `glm-4.6v-flash`）
+  - `ollama-local`：本地 Ollama（`http://localhost:11434/v1`，免 Key）
+  - `custom`：任意自定义 OpenAI 兼容 Base URL + Model + API Key
+- **`src/shared/ai/client.ts`**：纯客户端 OpenAI Chat Completions 封装，支持普通调用与 **SSE 流式输出（`stream: true` + `AbortSignal` 取消）**，清晰处理 401/429/CORS/网络错误提示；支持将图片转 `data:image/jpeg;base64,...` 组装为标准 `image_url` 多模态消息。
+- **隐私与备份隔离红线**：
+  - AI 配置（含用户自带 API Key）存放在独立键 `fengtools:ai-secret-config`；
+  - 必须更新 `src/tools/data-backup/engine/backup.ts`，**显式排除 `fengtools:ai-secret-config` 不被纳入全站备份导出**，防止用户分享备份文件时意外泄露个人 API Key！
+
+### 2. 2 项 AI 工具（注册为 `runtime: 'edge'`, `status: 'ready'`, `React.lazy`）
+1. **`ai-ocr`（AI 识图 OCR 与表格提取）**：
+   - 拖放或 `Ctrl+V` 粘贴截图/文档/票据/表格图片，支持 3 种提取模式（`纯文本 OCR` / `表格转 Markdown` / `结构化 JSON`），默认引导使用智谱免费 `GLM-4.6V-Flash`，支持流式输出、中断、一键复制与 `.md`/`.txt` 下载；
+   - 未配置 Key 时在右侧展示清晰的「1 分钟免费获取智谱 Key」内联配置卡片（含一键切换预设、测试连接）。
+2. **`ai-writer`（AI 文本工坊：翻译 / 摘要 / 藏头诗与对联 / 正则生成）**：
+   - `FluidSegmented` 4 模式切换：多语种翻译、长文核心摘要、AI 藏头诗与对联、自然语言生成正则表达式（可一键复制测试）；默认引导使用智谱免费 `GLM-4.7-Flash`，支持流式输出与中断。
+
+### 3. WP-10 验收标准
+- `npx tsc --noEmit` 0 错误。
+- `npm run test` 全绿（0 失败、0 跳过），保留既有全部测试全绿，新增覆盖：
+  - `src/shared/ai/client.ts`：请求体构建（文本 & 多模态 `image_url`）、SSE 流式 chunk 解析（含分片跨包与 `[DONE]`）、401/429 错误语义化；
+  - `backup.ts` 安全红线测试：确认 `fengtools:ai-secret-config` **绝对不会**出现在 `listFengToolsKeys` / `createBackup` 导出结果中；
+  - `ai-ocr` 与 `ai-writer` 路由冒烟测试。
+- `npm run build` 0 错误（严禁包含任何硬编码真实 Key 或百炼引用）。
