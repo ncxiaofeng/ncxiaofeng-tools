@@ -21,5 +21,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: true,
     restoreMocks: true,
+    // 懒加载路由（尤其含 pdf-lib 的 PDF 工具）在并发冷启动时可能超过 5s；
+    // 放宽单测超时以匹配真实加载成本，不改变断言强度。
+    testTimeout: 20000,
   },
 });

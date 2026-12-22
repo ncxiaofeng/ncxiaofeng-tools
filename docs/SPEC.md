@@ -322,3 +322,77 @@
   - `game-sudoku`：合法终盘校验与冲突检测；
   - 10 个新工具路由冒烟测试。
 - `npm run build` 0 错误（全部工具独立代码分割，首页主包保持轻量）。
+
+
+---
+
+## WP-7：Phase 4 上半程 —— 日常效率与轻量实用工具组（9 项纯前端工具）
+
+> 全部零后端离线运行，统一复用 `ToolLayout`、暗房光学极简双主题、12–13px 舒适字号、`tabular-nums` 与 `FluidSegmented`；有状态工具统一使用 `fengtools:` 前缀键名做安全 `localStorage` 持久化（含 try/catch 与坏 JSON 容错，便于 WP-8 全站备份中心统一扫描）；全部在 `src/registry/tools.ts` 中 `React.lazy` 注册为 `status: 'ready'`。
+
+### 1. 工具清单与核心契约
+1. **`habit-tracker`（习惯打卡与年度热力图，`runtime: 'local'`，`featured: true`）**：
+   - 支持新建/编辑/归档习惯（名称、图标/色标、每日一键打卡与补签），纯逻辑模块计算当前连胜（current streak）、最长连胜（longest streak）、完成率与近 52 周热力图格子数据；持久化键 `fengtools:habit-tracker`。
+2. **`anniversary-days`（纪念日与倒数日，`runtime: 'local'`）**：
+   - 支持正数纪念日（已过 N 天）与倒数日（还有 N 天）、每年循环自动计算下一次触发日、置顶排序与分类标签；持久化键 `fengtools:anniversary-days`。
+3. **`life-grid`（人生小格，`runtime: 'local'`）**：
+   - 输入出生日期与预期寿命（默认 80 岁，可调 50–120），支持按「周（4160 格）」与「月（960 格）」双视图渲染已度过/剩余人生进度与里程碑百分比统计。
+4. **`flip-clock`（全屏翻页时钟，`runtime: 'local'`，`featured: true`）**：
+   - 极简暗房翻页时钟（12/24 小时制、显示秒与日期、主题配色、全屏显示，且兼容环境安全降级）。
+5. **`led-marquee`（手持弹幕 / 应援灯牌，`runtime: 'local'`）**：
+   - 自定义滚动文字、字号、速度、文字/背景色、LED 点阵纹理开关与全屏纯净播放（点击屏幕显隐控制条）。
+6. **`metronome`（专业节拍器，`runtime: 'local'`）**：
+   - `30–240 BPM` 调节 + Tap Tempo 点击测速（纯函数计算最近点击间隔平均 BPM）、拍号（`2/4`、`3/4`、`4/4`、`6/8`）、强弱拍区分、Web Audio API 精准节拍音合成与视觉节拍灯（无 AudioContext 时优雅降级）。
+7. **`sleep-cycle`（睡眠周期与呼吸训练，`runtime: 'local'`）**：
+   - 基于 90 分钟睡眠周期 + 可调入睡耗时（默认 15 分钟），支持「现在睡几点醒」与「几点起应该几点睡」双向推荐（4/5/6 周期标注最佳方案）；内置 4-7-8 / Box Breathing 引导呼吸节拍动画。
+8. **`parking-card`（临时挪车立牌生成，`runtime: 'local'`）**：
+   - 输入手机号、车牌号、礼貌标语，提供 3 套高审美立牌风格（暗黑轻奢 / 瑞士极简白 / 温馨警示黄），Canvas 实时生成高清 PNG 下载与一键打印。
+9. **`scoreboard-light`（比赛记分牌与屏幕补光灯，`runtime: 'local'`）**：
+   - 双模式切换（`FluidSegmented`）：**多队记分牌**（自定义队名/色标、+1/+2/+3/-1、局数/撤销/重置与全屏）+ **屏幕自拍补光灯**（色温 2700K–6500K 与自定义柔光色、亮度调节、全屏纯净补光）。
+
+### 2. WP-7 验收标准
+- `npx tsc --noEmit` 0 错误。
+- `npm run test` 全绿（0 失败、0 跳过），保留既有 459 项测试全绿，并新增核心算法与路由冒烟单测：
+  - `habit-tracker`：连胜计算（含跨月/跨年、今天未打卡但昨天已打卡的容错）与 52 周热力图生成；
+  - `anniversary-days`：正数/倒数/每年循环天数精确计算（含闰年 2 月 29 日边界）；
+  - `life-grid`：周/月网格数量与已度过百分比边界；
+  - `metronome`：Tap Tempo BPM 计算与越界夹紧；
+  - `sleep-cycle`：跨午夜双向睡眠时刻推算；
+  - 9 个新工具路由冒烟测试。
+- `npm run build` 0 错误（全部工具独立代码分割，首页主包保持轻量）。
+
+---
+
+## WP-8：Phase 4 下半程 —— 轻记账、理财/健康/时间计算、全站备份中心与 PWA 离线（5 项 + PWA）
+
+> 全部纯前端零后端，统一复用 `ToolLayout`、暗房光学极简双主题与舒适字号；全部注册为 `status: 'ready'` 与 `React.lazy` 独立分包。
+
+### 1. 工具清单与核心契约
+1. **`mini-ledger`（极简轻记账，`runtime: 'local'`，`featured: true`）**：
+   - 收支记账（收入/支出、分类、金额、日期、备注）、按月筛选、月度预算与剩余进度条、分类汇总排行、一键导出 UTF-8 BOM CSV（Excel 打开不乱码）；持久化键 `fengtools:mini-ledger`。
+2. **`finance-calc`（理财复利、分期真实年化 APR 与比价/电费，`runtime: 'local'`）**：
+   - 3 模式切换（`FluidSegmented`）：
+     - **复利与定投收益**：一次性本金 + 每月定投 + 年化收益率 + 年限，计算期末总额、投入本金与总收益及逐年明细；
+     - **分期真实年化 APR（IRR 反推）**：输入借款总额、每期还款额、期数，使用牛顿迭代 / 二分法高精度反推月利率并换算名义年化与有效年化利率；
+     - **比价与电费估算**：多规格商品单价性价比自动标出最划算项 + 电器功率/时长/电价估算日/月/年电费。
+3. **`bmi-bmr`（BMI、基础代谢 BMR 与每日热量测算，`runtime: 'local'`）**：
+   - Mifflin-St Jeor 公式计算 BMR、按 5 档活动系数计算 TDEE、中国标准与 WHO 标准 BMI 分级与理想体重区间。
+4. **`date-diff`（日期间隔、工作日推算与时间戳转换，`runtime: 'local'`）**：
+   - 两日期精确相隔总天数/周数/工作日（排除周六日）、日期加减 N 天/工作日推算、Unix 秒/毫秒时间戳 ↔ ISO-8601/本地时间双向转换。
+5. **`data-backup`（全站数据备份与恢复中心，`runtime: 'local'`）**：
+   - 扫描并汇总 FengTools 全部本地持久化数据（主题/收藏/最近使用、习惯打卡、纪念日、轻记账、游戏最高分等），生成带 `schemaVersion`、`exportedAt` 的标准 JSON 备份文件并一键下载；
+   - 支持拖放/点选备份 JSON 预览各模块条目数，选择「合并」或「覆盖」安全恢复，并支持按模块单独清空（含二次确认防误删）。
+6. **PWA 离线增强**：
+   - 完善 `public/manifest.webmanifest`（补全名称、short_name、theme_color、background_color、icons）；
+   - 新增轻量 `public/sw.js`（仅缓存同源静态构建产物，采用 Network-First 对 HTML、Stale-While-Revalidate 对静态资源，不拦截 API/非 GET 请求），在 `src/main.tsx` 中仅于生产构建（`import.meta.env.PROD`）且支持 `serviceWorker` 时静默注册，不影响开发热更新与 Vitest 测试。
+
+### 2. WP-8 验收标准
+- `npx tsc --noEmit` 0 错误。
+- `npm run test` 全绿（0 失败、0 跳过），保留既有全部测试无退化，并新增核心算法单测：
+  - `mini-ledger`：月度汇总、分类统计、预算结余与 CSV 转义（含逗号/引号/换行）测试；
+  - `finance-calc`：复利定投精度、分期 IRR/APR 已知案例反推精度（误差 < 0.01%）、比价与电费测试；
+  - `bmi-bmr`：Mifflin-St Jeor 男女 BMR/TDEE 与 BMI 分级边界测试；
+  - `date-diff`：跨闰年日期差、工作日计数、秒/毫秒时间戳互转测试；
+  - `data-backup`：备份 JSON 序列化/反序列化、坏格式拦截、覆盖与合并恢复策略测试；
+  - 5 个新工具路由冒烟测试。
+- `npm run build` 0 错误（全部工具独立分包，首页主包保持轻量）。
