@@ -544,25 +544,44 @@ export function GuestbookPanel() {
   );
 }
 
-/** 宽屏右侧粘性边栏：近期热闻 + 留言许愿两个独立小格子。 */
+/** 宽屏右侧粘性边栏：近期热闻 + 留言许愿两个独立小格子（窄屏不挂载子面板，避免隐藏态重复拉取接口）。 */
 export function HomeRightRail() {
+  const [isNarrow, setIsNarrow] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 1023px)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(max-width: 1023px)');
+    const sync = () => setIsNarrow(media.matches);
+    sync();
+    media.addEventListener?.('change', sync);
+    return () => media.removeEventListener?.('change', sync);
+  }, []);
+
   return (
     <aside
       aria-label="热闻与留言"
       className="hidden lg:flex lg:flex-col lg:gap-4 lg:sticky lg:top-[72px] lg:self-start lg:max-h-[calc(100vh-96px)] lg:overflow-y-auto"
     >
-      <section
-        aria-label="近期热闻"
-        className="surface-card min-w-0 rounded-[var(--radius-card)] p-3.5"
-      >
-        <HotNewsPanel />
-      </section>
-      <section
-        aria-label="留言许愿"
-        className="surface-card min-w-0 rounded-[var(--radius-card)] p-3.5"
-      >
-        <GuestbookPanel />
-      </section>
+      {!isNarrow && (
+        <>
+          <section
+            aria-label="近期热闻"
+            className="surface-card min-w-0 rounded-[var(--radius-card)] p-3.5"
+          >
+            <HotNewsPanel />
+          </section>
+          <section
+            aria-label="留言许愿"
+            className="surface-card min-w-0 rounded-[var(--radius-card)] p-3.5"
+          >
+            <GuestbookPanel />
+          </section>
+        </>
+      )}
     </aside>
   );
 }

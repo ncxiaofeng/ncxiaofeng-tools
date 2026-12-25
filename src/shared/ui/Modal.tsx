@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 export interface ModalProps {
   open: boolean;
@@ -9,8 +10,15 @@ export interface ModalProps {
 }
 
 export function Modal({ open, onClose, children, labelledBy, className = '' }: ModalProps) {
+  const reduced = useReducedMotion();
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    prevFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -18,7 +26,11 @@ export function Modal({ open, onClose, children, labelledBy, className = '' }: M
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      prevFocusRef.current?.focus?.();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -30,14 +42,17 @@ export function Modal({ open, onClose, children, labelledBy, className = '' }: M
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div
+      <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className={`glass w-full max-w-2xl overflow-hidden rounded-[var(--radius-modal)] border border-line shadow-[var(--shadow-popover)] ${className}`}
+        initial={reduced ? false : { opacity: 0, scale: 0.97, y: -6 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 34 }}
+        className={`glass w-full max-w-2xl overflow-hidden rounded-[var(--radius-modal)] border border-line shadow-[var(--rim-light),var(--shadow-popover)] ${className}`}
       >
         {children}
-      </div>
+      </motion.div>
     </div>
   );
 }

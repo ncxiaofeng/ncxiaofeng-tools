@@ -5,6 +5,7 @@ import { HomePage } from './app/HomePage';
 import { NotFound } from './app/NotFound';
 import { ToolPage } from './app/ToolPage';
 import { TopBar } from './app/TopBar';
+import { ErrorBoundary } from './shared/components/ErrorBoundary';
 import { useTheme } from './shared/hooks/useTheme';
 import { useAppStore } from './shared/store';
 
@@ -28,11 +29,13 @@ export default function App() {
   return (
     <div className={isStudio ? 'h-screen overflow-hidden bg-canvas' : 'min-h-screen bg-canvas'}>
       <TopBar />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/tool/:id" element={<ToolPage />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <ErrorBoundary resetKey={pathname}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/tool/:id" element={<ToolPage />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </ErrorBoundary>
       <CommandPalette />
       {!isStudio && (
         <footer className="border-t border-line py-8 text-center text-[11px] text-ink-faint">

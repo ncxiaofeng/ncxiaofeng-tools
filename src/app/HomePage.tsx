@@ -95,6 +95,7 @@ function CategorySection({
   const { meta, ready, soon } = section;
   return (
     <section
+      id={`category-${meta.id}`}
       data-category={meta.id}
       aria-labelledby={`category-${meta.id}-title`}
       className="scroll-mt-24"
@@ -211,7 +212,7 @@ export function HomePage() {
     if (element && typeof element.scrollIntoView === 'function') {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  });
+  }, [view, category]);
 
   const chooseView = (next: HomeView) => {
     setView(next);
@@ -537,7 +538,8 @@ export function HomePage() {
                   onChange={chooseFilter}
                   layoutId="home-category"
                   compact
-                  className="sm:max-w-3xl"
+                  scrollable
+                  className="hidden lg:flex lg:max-w-3xl"
                 />
               )}
             </div>

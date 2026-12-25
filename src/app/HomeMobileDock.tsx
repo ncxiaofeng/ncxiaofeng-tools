@@ -1,4 +1,5 @@
 import { MessageSquare, Newspaper, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { GuestbookPanel, HotNewsPanel } from './HomeRightRail';
 
@@ -15,15 +16,19 @@ const DOCK_BUTTON =
 /** 窄屏右下角竖向悬浮按钮与对应弹层；内容组件与桌面右侧边栏完全共用。 */
 export function HomeMobileDock({ openPanel, onOpenPanelChange }: HomeMobileDockProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     if (!openPanel) return;
     closeButtonRef.current?.focus();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
     // 视口放大到 lg 以上时收起弹层，保证桌面三栏模式恢复。
     if (typeof window.matchMedia === 'function') {
       const desktop = window.matchMedia('(min-width: 1024px)');
       if (desktop.matches) {
+        document.body.style.overflow = prevOverflow;
         onOpenPanelChange(null);
         return;
       }
@@ -40,6 +45,7 @@ export function HomeMobileDock({ openPanel, onOpenPanelChange }: HomeMobileDockP
       return () => {
         desktop.removeEventListener?.('change', onChange);
         window.removeEventListener('keydown', onKeyDown);
+        document.body.style.overflow = prevOverflow;
       };
     }
 
@@ -49,7 +55,10 @@ export function HomeMobileDock({ openPanel, onOpenPanelChange }: HomeMobileDockP
       onOpenPanelChange(null);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [openPanel, onOpenPanelChange]);
 
   const isNews = openPanel === 'news';
@@ -93,11 +102,14 @@ export function HomeMobileDock({ openPanel, onOpenPanelChange }: HomeMobileDockP
             if (event.target === event.currentTarget) onOpenPanelChange(null);
           }}
         >
-          <div
+          <motion.div
             role="dialog"
             aria-modal="true"
             aria-label={dialogLabel}
-            className="glass flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-[var(--radius-modal)] border border-line shadow-[var(--shadow-popover)]"
+            initial={reduced ? false : { opacity: 0, y: 20, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 440, damping: 32 }}
+            className="glass flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-[var(--radius-modal)] border border-line shadow-[var(--rim-light),var(--shadow-popover)]"
           >
             <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
               <span className="flex items-center gap-1.5 text-[12px] font-semibold tracking-tight text-ink">
@@ -121,7 +133,7 @@ export function HomeMobileDock({ openPanel, onOpenPanelChange }: HomeMobileDockP
             <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
               {isNews ? <HotNewsPanel /> : <GuestbookPanel />}
             </div>
-          </div>
+          </motion.div>
         </div>
       )}
     </>

@@ -106,7 +106,7 @@ export function ToolLayout({
 
   return (
     <div className="min-h-screen bg-canvas">
-      <header className="glass sticky top-0 z-30 border-b border-line">
+      <header className="glass sticky top-14 z-30 border-b border-line">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-4 px-5 py-3.5">
           {backLink}
           <nav

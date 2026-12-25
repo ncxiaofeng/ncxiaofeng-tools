@@ -1,12 +1,14 @@
 # 全局基础安全响应头（不开启 COEP，避免影响普通静态资源）
 /*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   X-XSS-Protection: 0
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://stats.ncxiaofeng.top; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https: data: blob:; base-uri 'self'; frame-ancestors 'none'; object-src 'none'
 
-# WP-2 未来音视频工具使用 SharedArrayBuffer，仅对这些路由开启隔离策略。
+# WP-2 音视频工具使用 SharedArrayBuffer，仅对这些路由开启隔离策略。
 /tool/video-*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp

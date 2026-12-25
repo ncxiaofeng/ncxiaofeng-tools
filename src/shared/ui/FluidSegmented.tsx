@@ -15,6 +15,8 @@ export interface FluidSegmentedProps<T extends string> {
   ariaLabel?: string;
   className?: string;
   compact?: boolean;
+  /** 选项较多时开启横向滚动且不压缩折行，避免窄屏挤压。 */
+  scrollable?: boolean;
 }
 
 /** 带 layoutId 弹簧物理阻尼的液态胶囊分段器（尊重 prefers-reduced-motion）。 */
@@ -26,6 +28,7 @@ export function FluidSegmented<T extends string>({
   ariaLabel,
   className = '',
   compact = false,
+  scrollable = false,
 }: FluidSegmentedProps<T>) {
   const reduced = useReducedMotion();
   const transition = reduced
@@ -36,7 +39,9 @@ export function FluidSegmented<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`relative flex w-full items-center gap-0.5 rounded-[var(--radius-pill)] border border-line bg-elevated p-1 ${className}`}
+      className={`relative flex items-center gap-0.5 rounded-[var(--radius-pill)] border border-line bg-elevated p-1 ${
+        scrollable ? 'filmstrip-scroll max-w-full overflow-x-auto' : 'w-full'
+      } ${className}`}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -47,7 +52,9 @@ export function FluidSegmented<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(option.value)}
-            className={`relative z-0 flex-1 rounded-[var(--radius-pill)] text-center font-medium outline-none transition-natural focus-visible:ring-2 focus-visible:ring-accent/60 ${
+            className={`relative z-0 rounded-[var(--radius-pill)] text-center font-medium outline-none transition-natural focus-visible:ring-2 focus-visible:ring-accent/60 ${
+              scrollable ? 'shrink-0 whitespace-nowrap' : 'flex-1'
+            } ${
               compact ? 'px-2.5 py-1.5 text-[12px]' : 'px-3 py-1.5 text-[12px]'
             } ${active ? 'text-ink' : 'text-ink-soft hover:text-ink'}`}
           >

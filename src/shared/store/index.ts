@@ -119,9 +119,8 @@ export function createAppStore(rawStorage: StateStorage = browserStorage) {
           theme: state.theme,
           favorites: state.favorites,
           recentTools: state.recentTools,
-          commandOpen: state.commandOpen,
         }),
-        // 脏数据兜底：即使外层 JSON 合法，字段形态错误也回落默认值。
+        // 脏数据兜底：即使外层 JSON 合法，字段形态错误也回落默认值；commandOpen 永不持久化。
         merge: (persisted, current) => {
           const saved = (persisted ?? {}) as Partial<AppState>;
           const theme = THEME_MODES.includes(saved.theme as ThemeMode)
@@ -132,7 +131,7 @@ export function createAppStore(rawStorage: StateStorage = browserStorage) {
             theme,
             favorites: stringArray(saved.favorites),
             recentTools: stringArray(saved.recentTools).slice(0, MAX_RECENT_TOOLS),
-            commandOpen: typeof saved.commandOpen === 'boolean' ? saved.commandOpen : current.commandOpen,
+            commandOpen: false,
           };
         },
       },

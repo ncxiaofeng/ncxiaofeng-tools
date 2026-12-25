@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { getToolById } from '../registry/tools';
+import { ErrorBoundary } from '../shared/components/ErrorBoundary';
 import { useAppStore } from '../shared/store';
 import { NotFound } from './NotFound';
 
@@ -38,8 +39,10 @@ export function ToolPage() {
   if (!tool || !LazyTool) return <NotFound />;
 
   return (
-    <Suspense fallback={<ToolSkeleton />}>
-      <LazyTool />
-    </Suspense>
+    <ErrorBoundary resetKey={tool.id}>
+      <Suspense fallback={<ToolSkeleton />}>
+        <LazyTool />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

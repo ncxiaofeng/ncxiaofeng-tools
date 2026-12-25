@@ -22,8 +22,22 @@ function useToolInteraction(tool: ToolMeta) {
   const favorite = favorites.includes(tool.id);
   const comingSoon = !isReady(tool);
 
-  const open = () => navigate(`/tool/${tool.id}`);
+  const open = (event?: MouseEvent<HTMLDivElement>) => {
+    const href = `/tool/${tool.id}`;
+    if (event && (event.metaKey || event.ctrlKey)) {
+      window.open(href, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    navigate(href);
+  };
+  const onAuxClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.button === 1) {
+      event.preventDefault();
+      window.open(`/tool/${tool.id}`, '_blank', 'noopener,noreferrer');
+    }
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       open();
@@ -34,7 +48,7 @@ function useToolInteraction(tool: ToolMeta) {
     toggleFavorite(tool.id);
   };
 
-  return { favorite, comingSoon, open, onKeyDown, onToggleFavorite };
+  return { favorite, comingSoon, open, onAuxClick, onKeyDown, onToggleFavorite };
 }
 
 function FavoriteButton({
@@ -68,7 +82,7 @@ function FavoriteButton({
 
 /** 精炼紧凑的工具卡片：图标 + 两行信息 + 收藏 + 跟手微光。 */
 export function ToolCard({ tool, featured = false }: ToolCardProps) {
-  const { favorite, comingSoon, open, onKeyDown, onToggleFavorite } = useToolInteraction(tool);
+  const { favorite, comingSoon, open, onAuxClick, onKeyDown, onToggleFavorite } = useToolInteraction(tool);
 
   return (
     <Card
@@ -78,6 +92,7 @@ export function ToolCard({ tool, featured = false }: ToolCardProps) {
       aria-label={`打开 ${tool.name}`}
       data-layout="card"
       onClick={open}
+      onAuxClick={onAuxClick}
       onKeyDown={onKeyDown}
       onPointerMove={pointerGlowMove}
       onPointerLeave={pointerGlowLeave}
@@ -119,7 +134,7 @@ export function ToolCard({ tool, featured = false }: ToolCardProps) {
 
 /** 高密度单行条目：1 屏可快速扫过 24+ 工具。 */
 export function ToolRow({ tool, featured = false }: ToolCardProps) {
-  const { favorite, comingSoon, open, onKeyDown, onToggleFavorite } = useToolInteraction(tool);
+  const { favorite, comingSoon, open, onAuxClick, onKeyDown, onToggleFavorite } = useToolInteraction(tool);
 
   return (
     <Card
@@ -130,6 +145,7 @@ export function ToolRow({ tool, featured = false }: ToolCardProps) {
       data-layout="row"
       title={`${tool.name} — ${tool.description}`}
       onClick={open}
+      onAuxClick={onAuxClick}
       onKeyDown={onKeyDown}
       onPointerMove={pointerGlowMove}
       onPointerLeave={pointerGlowLeave}

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Clock, CornerDownLeft, Search, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clock, CornerDownLeft, Search, Sparkles, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { searchTools } from '../registry/search';
@@ -17,11 +17,13 @@ export function CommandPalette() {
   const open = useAppStore((state) => state.commandOpen);
   const setCommandOpen = useAppStore((state) => state.setCommandOpen);
   const recentTools = useAppStore((state) => state.recentTools);
+  const favorites = useAppStore((state) => state.favorites);
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const activeOptionRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -29,6 +31,14 @@ export function CommandPalette() {
     setActive(0);
     inputRef.current?.focus();
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const el = activeOptionRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }, [active, open]);
 
   const items = useMemo<Item[]>(() => {
     if (query.trim()) {
@@ -41,26 +51,43 @@ export function CommandPalette() {
     }
 
     const result: Item[] = [];
+    const shown = new Set<string>();
     const recent = recentTools.map(getToolById).filter((tool): tool is ToolMeta => Boolean(tool));
     if (recent.length > 0) {
       result.push({ type: 'section', label: '最近使用' });
-      recent.forEach((tool) => result.push({ type: 'tool', tool }));
+      recent.forEach((tool) => {
+        shown.add(tool.id);
+        result.push({ type: 'tool', tool });
+      });
     }
 
-    const featured = TOOLS.filter((tool) => tool.featured && !recent.some((r) => r.id === tool.id));
+    const favs = favorites
+      .map(getToolById)
+      .filter((tool): tool is ToolMeta => tool !== undefined && !shown.has(tool.id));
+    if (favs.length > 0) {
+      result.push({ type: 'section', label: '我的收藏' });
+      favs.forEach((tool) => {
+        shown.add(tool.id);
+        result.push({ type: 'tool', tool });
+      });
+    }
+
+    const featured = TOOLS.filter((tool) => tool.featured && !shown.has(tool.id));
     if (featured.length > 0) {
       result.push({ type: 'section', label: '精选工具' });
-      featured.forEach((tool) => result.push({ type: 'tool', tool }));
+      featured.forEach((tool) => {
+        shown.add(tool.id);
+        result.push({ type: 'tool', tool });
+      });
     }
 
-    const shown = new Set([...recent, ...featured].map((tool) => tool.id));
     const rest = TOOLS.filter((tool) => !shown.has(tool.id));
     if (rest.length > 0) {
       result.push({ type: 'section', label: '全部工具' });
       rest.forEach((tool) => result.push({ type: 'tool', tool }));
     }
     return result;
-  }, [query, recentTools]);
+  }, [query, recentTools, favorites]);
 
   const toolItems = useMemo(() => items.filter(isTool), [items]);
   const activeIndexById = useMemo(
@@ -121,10 +148,16 @@ export function CommandPalette() {
         </button>
       </div>
 
-      <div className="max-h-[52vh] overflow-y-auto p-2">
+      <div role="listbox" aria-label="工具列表" className="max-h-[52vh] overflow-y-auto p-2">
         {items.map((item, index) => {
           if (item.type === 'section') {
-            const Icon = item.label.includes('收藏') ? Clock : item.label.includes('精选') ? Sparkles : Search;
+            const Icon = item.label.includes('最近')
+              ? Clock
+              : item.label.includes('收藏')
+                ? Star
+                : item.label.includes('精选')
+                  ? Sparkles
+                  : Search;
             return (
               <div
                 key={`section-${index}`}
@@ -143,6 +176,7 @@ export function CommandPalette() {
           return (
             <button
               key={item.tool.id}
+              ref={selected ? activeOptionRef : undefined}
               type="button"
               role="option"
               aria-selected={selected}

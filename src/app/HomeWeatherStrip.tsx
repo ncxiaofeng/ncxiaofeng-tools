@@ -104,6 +104,7 @@ export function HomeWeatherStrip() {
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const requestId = useRef(0);
   const panelId = useId();
@@ -142,8 +143,17 @@ export function HomeWeatherStrip() {
       setOpen(false);
       triggerRef.current?.focus();
     };
+    const onPointerDown = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
   }, [open]);
 
   const chooseCity = useCallback(
@@ -178,7 +188,7 @@ export function HomeWeatherStrip() {
       : `天气查询：点击${open ? '收起' : '展开'}城市搜索`;
 
   return (
-    <div className="relative inline-flex max-w-full flex-col items-start">
+    <div ref={containerRef} className="relative inline-flex max-w-full flex-col items-start">
       <button
         ref={triggerRef}
         type="button"
@@ -241,7 +251,7 @@ export function HomeWeatherStrip() {
           id={panelId}
           role="region"
           aria-label="天气快捷查询"
-          className="mt-2 w-[min(calc(100vw-2.5rem),360px)] rounded-[var(--radius-card)] border border-line bg-surface p-3 shadow-[var(--rim-light),var(--shadow-panel)]"
+          className="glass absolute left-0 top-full z-40 mt-2 w-[min(calc(100vw-2.5rem),360px)] rounded-[var(--radius-card)] border border-line p-3 shadow-[var(--rim-light),var(--shadow-popover)]"
         >
           <form onSubmit={submitCity} className="flex items-center gap-1.5">
             <div className="relative min-w-0 flex-1">
