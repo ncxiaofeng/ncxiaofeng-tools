@@ -45,6 +45,14 @@
   --frame-black: #000000;
   --frame-ink: #ffffff;
 
+  /* 语义化 Diff 对比色阶（克制编辑风，保证明暗双主题 >= 4.5:1 对比度） */
+  --diff-add-bg: rgba(22, 163, 74, 0.1);
+  --diff-add-mark: rgba(22, 163, 74, 0.24);
+  --diff-add-ink: #15803d;
+  --diff-del-bg: rgba(217, 56, 41, 0.09);
+  --diff-del-mark: rgba(217, 56, 41, 0.22);
+  --diff-del-ink: #b91c1c;
+
   --ease-natural: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 160ms;
   --dur-base: 220ms;
@@ -76,6 +84,13 @@
   --glow-color: rgba(255, 255, 255, 0.11);
   --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.34);
   --shadow-popover: 0 1px 2px rgba(0, 0, 0, 0.5), 0 24px 64px rgba(0, 0, 0, 0.55);
+
+  --diff-add-bg: rgba(34, 197, 94, 0.13);
+  --diff-add-mark: rgba(34, 197, 94, 0.3);
+  --diff-add-ink: #4ade80;
+  --diff-del-bg: rgba(229, 72, 59, 0.14);
+  --diff-del-mark: rgba(229, 72, 59, 0.32);
+  --diff-del-ink: #f87171;
 }
 
 /* Tailwind 主题别名：在组件中使用 bg-canvas / text-ink / border-line 等语义类 */
@@ -218,6 +233,16 @@
   .filmstrip-scroll {
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
+  }
+
+  /* 透明棋盘格画布（用于 SVG / 透明图形预览，自动随主题适配） */
+  .checker-canvas {
+    background-color: var(--bg-elevated);
+    background-image:
+      linear-gradient(45deg, var(--border-subtle) 25%, transparent 25%, transparent 75%, var(--border-subtle) 75%),
+      linear-gradient(45deg, var(--border-subtle) 25%, transparent 25%, transparent 75%, var(--border-subtle) 75%);
+    background-size: 20px 20px, 20px 20px;
+    background-position: 0 0, 10px 10px;
   }
 }
 

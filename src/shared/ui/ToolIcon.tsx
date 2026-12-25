@@ -1,7 +1,9 @@
 import {
   AudioLines,
+  Binary,
   BriefcaseBusiness,
   Braces,
+  CalendarClock,
   CalendarDays,
   CalendarRange,
   Calculator,
@@ -19,6 +21,7 @@ import {
   FileText,
   FlaskConical,
   Gamepad2,
+  GitCompareArrows,
   GraduationCap,
   Grid2x2,
   Grid3x3,
@@ -36,11 +39,13 @@ import {
   MoonStar,
   Newspaper,
   Palette,
+  PenTool,
   PiggyBank,
   QrCode,
   Ruler,
   ScanSearch,
   ScanText,
+  ScrollText,
   Sigma,
   Sparkles,
   Terminal,
@@ -49,6 +54,7 @@ import {
   Type,
   Users,
   Wallet,
+  Waves,
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
@@ -104,6 +110,12 @@ const ICONS: Record<string, LucideIcon> = {
   DatabaseBackup,
   MessageSquare,
   Newspaper,
+  GitCompareArrows,
+  CalendarClock,
+  PenTool,
+  Waves,
+  ScrollText,
+  Binary,
 };
 
 export interface ToolIconProps {

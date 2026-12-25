@@ -217,7 +217,7 @@ describe('WP-11 工具注册', () => {
     }
     const ids = TOOLS.map((tool) => tool.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(TOOLS.filter((tool) => isReady(tool))).toHaveLength(53);
+    expect(TOOLS.filter((tool) => isReady(tool))).toHaveLength(59);
   });
 
   it('4 个工具各自拥有独立懒加载入口', () => {

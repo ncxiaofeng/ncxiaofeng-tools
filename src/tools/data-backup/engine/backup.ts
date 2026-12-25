@@ -44,6 +44,8 @@ export const MODULE_CATALOG: readonly ModuleCatalogEntry[] = [
   { key: 'fengtools:sleep-cycle', label: '睡眠周期' },
   { key: 'fengtools:parking-card', label: '临时挪车立牌' },
   { key: 'fengtools:scoreboard-light', label: '记分牌与补光灯' },
+  { key: 'fengtools:ambient-noise', label: '专注白噪音混音台' },
+  { key: 'fengtools:teleprompter', label: '演讲镜像提词器' },
   { key: 'fengtools-pomodoro-stats', label: '番茄钟统计' },
   { key: 'fengtools-game-2048-best', label: '2048 最高分' },
   { key: 'fengtools-schulte-best', label: '舒尔特最佳成绩' },
